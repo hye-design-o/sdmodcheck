@@ -468,8 +468,14 @@ test("모드 120개 불러오기: 파일 탐색·진행률·취소·기존 연�
     "모드 폴더 1개를 연결했어요.",
   );
   await page.locator(".folder-connect").click();
-  const panel = page.getByRole("region", { name: "모드 불러오기" });
+  const panel = page.getByRole("dialog", { name: "모드 불러오기" });
   await expect(panel).toBeVisible();
+  expect(await panel.evaluate((el) => el.matches(":modal"))).toBe(true);
+  const bounds = await panel.boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(Math.abs(bounds!.x + bounds!.width / 2 - viewport.width / 2)).toBeLessThan(2);
+  expect(Math.abs(bounds!.y + bounds!.height / 2 - viewport.height / 2)).toBeLessThan(2);
+  await expect(panel.getByRole("button", { name: "불러오기 취소" })).toBeFocused();
   await expect(
     panel.getByRole("progressbar", { name: "폴더 확인" }),
   ).not.toHaveAttribute("value");

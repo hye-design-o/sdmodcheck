@@ -87,6 +87,22 @@ export default function App() {
     | { stage: "scan"; files: number }
     | { stage: "mods" | "images"; completed: number; total: number }
   >();
+  const folderDialog = useRef<HTMLDialogElement>(null);
+  const showFolderProgress = connecting && !!folderProgress;
+  useEffect(() => {
+    if (!showFolderProgress) return;
+    const dialog = folderDialog.current;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    dialog?.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      dialog?.close();
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected)
+        previousFocus.focus();
+    };
+  }, [showFolderProgress]);
   useEffect(() => setDetailTab("개요"), [selected]);
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
@@ -763,12 +779,21 @@ export default function App() {
           {message}
         </div>
         {connecting && folderProgress && (
-          <section className="folder-progress" aria-label="모드 불러오기">
+          <dialog
+            ref={folderDialog}
+            className="folder-progress"
+            aria-label="모드 불러오기"
+            aria-describedby="folder-progress-description"
+            onCancel={(event) => {
+              event.preventDefault();
+              cancelFolderLoad();
+            }}
+          >
             <div className="folder-progress-heading">
               <strong>모드를 불러오고 있어요</strong>
               <button onClick={cancelFolderLoad}>불러오기 취소</button>
             </div>
-            <p aria-live="polite" aria-atomic="true">
+            <p id="folder-progress-description" aria-live="polite" aria-atomic="true">
               {folderProgress.stage === "scan"
                 ? `폴더에서 파일을 찾고 있어요 · ${folderProgress.files.toLocaleString()}개 발견`
                 : `${folderProgress.stage === "images" ? "이미지 미리보기를 준비하고 있어요" : "모드 정보를 확인하고 있어요"} · ${folderProgress.completed.toLocaleString()} / ${folderProgress.total.toLocaleString()}개`}
@@ -793,7 +818,7 @@ export default function App() {
               }
             />
             <small>모드가 많으면 시간이 조금 걸릴 수 있어요.</small>
-          </section>
+          </dialog>
         )}
         {session?.snapshot && (
           <p className="notice">

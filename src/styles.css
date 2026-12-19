@@ -543,16 +543,21 @@ input[type="checkbox"] {
 }
 .folder-progress {
   position: fixed;
-  left: calc(var(--side-width) + 28px);
-  bottom: 22px;
-  z-index: 65;
-  width: 440px;
-  max-width: calc(100vw - var(--side-width) - 56px);
+  inset: 0;
+  margin: auto;
+  width: 480px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
   padding: 18px 20px;
   border: 1px solid #b8c5af;
   border-radius: 12px;
   background: #f4f7ef;
-  box-shadow: 0 6px 24px #24312720;
+  box-shadow: 0 16px 56px #24312740;
+}
+.folder-progress::backdrop {
+  background: rgb(25 35 27 / 55%);
+  backdrop-filter: blur(2px);
 }
 .folder-progress-heading {
   display: flex;
@@ -584,10 +589,6 @@ input[type="checkbox"] {
 }
 @media (max-width: 760px) {
   .folder-progress {
-    left: 16px;
-    bottom: 16px;
-    width: calc(100vw - 32px);
-    max-width: none;
     padding: 16px;
   }
 }

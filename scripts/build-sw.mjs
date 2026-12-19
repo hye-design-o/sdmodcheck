@@ -19,5 +19,5 @@ await writeFile(
   "dist/sw.js",
   template
     .replace("__VERSION__", version)
-    .replace("__ASSETS__", JSON.stringify(assets.map((p) => p.slice(4)))),
+    .replace("__ASSETS__", JSON.stringify(assets.map((p) => p.slice(5)))),
 );

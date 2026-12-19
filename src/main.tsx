@@ -32,7 +32,7 @@ createRoot(document.getElementById("root")!).render(
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   window.addEventListener("load", () => {
     navigator.serviceWorker
-      .register("/sw.js")
+      .register(`${import.meta.env.BASE_URL}sw.js`)
       .then(() => {
         navigator.serviceWorker.ready.then(() => {
           window.dispatchEvent(new Event("offline-ready"));

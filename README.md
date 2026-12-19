@@ -34,6 +34,16 @@ npm run preview
 
 ## Windows에서 확인
 
+### 웹 주소로 사용하기 (GitHub Pages)
+
+저장소의 **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 설정합니다. 배포 설정이 포함된 커밋을 `main`에 push하면 Actions에서 테스트·빌드 후 앱을 배포합니다.
+
+배포 성공 후 데스크탑에서 https://hye-design-o.github.io/sdmodcheck/ 에 접속해 해당 PC의 로그와 Mods 폴더를 선택합니다. 파일은 브라우저 안에서 읽으며 서버에 업로드하지 않습니다. 메모와 즐겨찾기는 각 PC·브라우저·접속 주소에 따로 저장되며 자동 동기화되지 않습니다.
+
+`npm run build:pages`는 `/sdmodcheck/` 경로로 빌드합니다. `npm run test:pages`로 해당 경로에서 로그 분석·글꼴·오프라인 새로고침을 검증합니다. `.github/workflows/pages.yml`은 `dist`만 배포하며 개인 로그·모드 파일은 포함하지 않습니다.
+
+### 로컬에서 사용하기
+
 프로젝트 소스를 복사한 Windows PC에서 Node.js를 설치하고 위 명령을 동일하게 실행합니다. 또는 Mac의 `dist` 폴더를 PC로 복사한 뒤 PC에 Python이 있다면 `dist` 안에서 `python -m http.server 4173 --bind 127.0.0.1`을 실행하고 `http://127.0.0.1:4173`에 접속합니다. HTML 더블클릭은 지원하지 않습니다. Mac의 localhost 주소는 Windows PC의 서버 주소가 아닙니다.
 
 브라우저는 Chrome/Edge로 테스트를 시작하는 것이 편합니다. 폴더 선택 API가 없는 환경에서는 폴더 업로드 입력을 사용하며 갱신은 다시 선택합니다. 메모는 브라우저와 접속 주소별로 별도 저장됩니다.
@@ -63,7 +73,7 @@ npm run test:browser
 
 복잡한 CP 토큰/When 조건을 게임처럼 평가하지 않습니다. 전체 이미지 시트를 보여주며 XNB 디코딩과 도트 시트 분할은 제공하지 않습니다. 이름 연결이 모호하거나 TRACE가 없는 로그는 ID를 확정하지 않습니다. 이미지 파일 존재와 실제 게임에서 선택된 디자인은 구분합니다. 모든 설치 안내는 로그 당시의 정보이며 배포 후보의 현재 호환성까지 보장하지 않습니다.
 
-실제 Windows PC, 권한 만료, 저장 공간 부족, 대규모 폴더의 성능은 별도 실기 검증이 필요합니다. GitHub/Vercel 연결 및 배포는 수행하지 않았습니다.
+실제 Windows PC, 권한 만료, 저장 공간 부족, 대규모 폴더의 성능은 별도 실기 검증이 필요합니다. GitHub Pages 설정 파일은 포함되어 있으며 실제 배포는 사용자의 push 후 진행됩니다.
 
 ## 모드 사용법 (0.2.0)
 

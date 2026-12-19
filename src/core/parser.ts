@@ -283,43 +283,26 @@ export function parseLog(raw: string, name = "SMAPI 로그"): Session {
       (level === "WARN" || level === "ERROR" || corrected) &&
       !/^Skipped mods$|^-+$/.test(text)
     ) {
-      const previous = s.issues.at(-1);
-      if (
-        level !== "ERROR" &&
-        previous &&
-        previous.id.startsWith("notice:") &&
-        previous.lines.at(-1) === n - 1 &&
-        previous.severity ===
-          (level === "ERROR"
+      lastIssue = {
+        id: "notice:" + n,
+        source,
+        severity: corrected
+          ? "자동 보정"
+          : level === "ERROR"
             ? "게임 중 오류"
-            : corrected
-              ? "자동 보정"
-              : "주의")
-      ) {
-        previous.detail += "\n" + text;
-        previous.lines.push(n);
-        lastIssue = previous;
-      } else {
-        lastIssue = {
-          id: "notice:" + n,
-          severity: corrected
-            ? "자동 보정"
-            : level === "ERROR"
-              ? "게임 중 오류"
-              : "주의",
-          title: corrected
-            ? "지도 자동 보정"
-            : text.includes("modified or corrupted")
-              ? "원본 변경 감지"
-              : text.includes("save serializer")
-                ? "저장 형식 변경"
-                : source + " " + (level === "ERROR" ? "오류" : "경고"),
-          detail: text,
-          lines: [n],
-          affected: [],
-        };
-        s.issues.push(lastIssue);
-      }
+            : "주의",
+        title: corrected
+          ? "지도 자동 보정"
+          : text.includes("modified or corrupted")
+            ? "원본 변경 감지"
+            : text.includes("save serializer")
+              ? "저장 형식 변경"
+              : source + " " + (level === "ERROR" ? "오류" : "경고"),
+        detail: text,
+        lines: [n],
+        affected: [],
+      };
+      s.issues.push(lastIssue);
     }
   });
   for (const m of s.mods)
@@ -335,6 +318,7 @@ export function parseLog(raw: string, name = "SMAPI 로그"): Session {
               "Content Patcher": "Pathoschild.ContentPatcher",
               "Alternative Textures": "PeacefulEnd.AlternativeTextures",
               "Fashion Sense": "PeacefulEnd.FashionSense",
+              "Json Assets": "spacechase0.JsonAssets",
             } as Record<string, string>
           )[m.targetName] ?? "",
         );

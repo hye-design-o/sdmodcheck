@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
-import type { Session, FolderIndex, Metadata } from "../core/model";
+import type { Session, FolderIndex, Metadata, Mod } from "../core/model";
 import { normalize } from "../core/model";
 import { modMatches } from "../core/search";
 import {
@@ -36,14 +36,18 @@ export function Library({
   selected?: string;
   onOpen: (key: string) => void;
   favoritesOnly: boolean;
-  category: Category | "";
+  category: string;
 }) {
   const [framework, setFramework] = useState("전체"),
-    [view, setView] = useState<"grid" | "list">("grid"),
+    [view, setView] = useState<"grid" | "list">(folder ? "grid" : "list"),
     [sort, setSort] = useState("images"),
     [status, setStatus] = useState("전체"),
     [limit, setLimit] = useState(60),
     [imageOnly, setImageOnly] = useState(false);
+  useEffect(() => {
+    setView(folder ? "grid" : "list");
+    if (!folder) setImageOnly(false);
+  }, [!!folder]);
   useEffect(
     () => setLimit(60),
     [framework, status, query, category, favoritesOnly, imageOnly],
@@ -56,18 +60,27 @@ export function Library({
     }
     return result;
   }, [folder]);
+  const frameworkOf = (mod: Mod) => {
+    const known = folders.get(normalize(mod.id ?? ""))?.framework;
+    return known && known !== "미확인" && known !== "기타"
+      ? known
+      : mod.framework;
+  };
   const filtered = session.mods
     .filter((m) => {
       const local = folders.get(normalize(m.id ?? ""));
       return (
         modMatches(m, query, session, metadata[m.key]) &&
         (!favoritesOnly || metadata[m.key]?.favorite) &&
-        (!category || categoriesFor(m, session, local).includes(category)) &&
+        (!category ||
+          (metadata[m.key]?.customCategory
+            ? metadata[m.key].customCategory === category
+            : categoriesFor(m, session, local).some((c) => c === category))) &&
         (!imageOnly || !!coverFor(local, metadata[m.key])) &&
         (framework === "전체" ||
           (framework === "기타"
-            ? !["CP", "AT", "FS"].includes(m.framework)
-            : m.framework === framework)) &&
+            ? !["CP", "AT", "FS", "JA"].includes(frameworkOf(m))
+            : frameworkOf(m) === framework)) &&
         (status === "전체" ||
           (status === "일반 모드" &&
             m.type === "DLL" &&
@@ -103,7 +116,7 @@ export function Library({
     <section className="library">
       <div className="library-bar">
         <div className="framework-tabs" aria-label="모드 방식">
-          {["전체", "CP", "AT", "FS", "기타"].map((f) => (
+          {["전체", "CP", "AT", "FS", "JA", "기타"].map((f) => (
             <button
               key={f}
               aria-pressed={framework === f}
@@ -227,37 +240,42 @@ export function Library({
                 aria-label={m.name}
                 onClick={() => onOpen(m.key)}
               >
-                <span className="mod-art">
-                  <AssetThumb
-                    asset={asset}
-                    alt={displayName(m.name)}
-                    icon={categoryIcons[cat]}
-                  />
-                  {metadata[m.key]?.favorite && (
-                    <span className="card-star">
-                      <Icon name="star" size={17} />
-                    </span>
-                  )}
-                  {m.status === "로드 실패" && (
-                    <span className="card-error">실행 실패</span>
-                  )}
-                </span>
+                {(view === "grid" || !!asset) && (
+                  <span className="mod-art">
+                    <AssetThumb
+                      asset={asset}
+                      alt={displayName(m.name)}
+                      icon={categoryIcons[cat]}
+                    />
+                    {metadata[m.key]?.favorite && (
+                      <span className="card-star">
+                        <Icon name="star" size={17} />
+                      </span>
+                    )}
+                    {m.status === "로드 실패" && (
+                      <span className="card-error">실행 실패</span>
+                    )}
+                  </span>
+                )}
                 <span className="mod-caption">
                   <strong>{displayName(m.name)}</strong>
                   <span className="mod-caption-bottom">
                     <span
-                      className={"framework-badge " + m.framework.toLowerCase()}
+                      className={
+                        "framework-badge " + frameworkOf(m).toLowerCase()
+                      }
                     >
-                      {m.framework === "미확인"
+                      {frameworkOf(m) === "미확인"
                         ? m.type === "DLL"
                           ? "일반 모드"
                           : "미확인"
-                        : m.framework}
+                        : frameworkOf(m)}
                     </span>
                     {view === "list" && (
                       <>
                         <span>{m.version}</span>
                         <span className={m.status === "로드 실패" ? "bad" : ""}>
+                          {session.snapshot ? "마지막 확인: " : ""}
                           {label(m.status)}
                         </span>
                       </>

@@ -157,7 +157,7 @@ export function Usage({
             />
           </label>
           <button className="primary" onClick={onSave}>
-            사용법 저장{dirty ? " · 변경 있음" : ""}
+            사용법 저장하고 파일 내보내기{dirty ? " · 변경 있음" : ""}
           </button>
         </section>
       )}

@@ -1,7 +1,8 @@
 import { Sidebar } from "./components/Sidebar";
 import { Library } from "./components/Library";
 import { Icon, GardenMark } from "./components/Icon";
-import { displayName, type Category } from "./core/library";
+import { displayName } from "./core/library";
+import { explainIssue, priorities } from "./core/issueAdvice";
 import { RuntimeIssue } from "./components/RuntimeIssue";
 import { Usage } from "./components/Usage";
 import { label, prerequisiteCopy, issueTitle, imageHint } from "./core/copy";
@@ -24,6 +25,22 @@ import { matches, modMatches, targetLabel } from "./core/search";
 import { indexFiles, walkDirectory } from "./core/folders";
 import { readMetadata, saveMetadata, blank, safeUrl } from "./core/storage";
 import { Images } from "./components/Images";
+import { ImportSaveDialog } from "./components/ImportSaveDialog";
+import {
+  createSaveFile,
+  downloadSaveFile,
+  parseSaveFile,
+  restoreList,
+  snapshot,
+  MAX_SAVE_BYTES,
+  type GardenSave,
+} from "./core/saveFile";
+import {
+  readWorkspace,
+  saveLastViewed,
+  markExported,
+  importWorkspace,
+} from "./core/storage";
 const tabs = [
   "모드 목록",
   "선행 모드",
@@ -52,8 +69,24 @@ export default function App() {
   const [detailTab, setDetailTab] = useState<"개요" | "사용법" | "메모">(
     "개요",
   );
-  const [category, setCategory] = useState<Category | "">("");
+  const [category, setCategory] = useState<string>("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [workspaceReady, setWorkspaceReady] = useState(false);
+  const [fileBusy, setFileBusy] = useState(false);
+  const [unexported, setUnexported] = useState(false);
+  const [pendingImport, setPendingImport] = useState<{
+    save: GardenSave;
+    conflicts: number;
+  }>();
+  const saveInput = useRef<HTMLInputElement>(null);
+  const pendingListSave = useRef<Promise<unknown>>(Promise.resolve());
+  const fileAction = useRef(false);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const [folderProgress, setFolderProgress] = useState<
+    | { stage: "scan"; files: number }
+    | { stage: "mods" | "images"; completed: number; total: number }
+  >();
   useEffect(() => setDetailTab("개요"), [selected]);
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
@@ -128,6 +161,7 @@ export default function App() {
     abort.current?.abort();
     setFolder(undefined);
     setConnecting(false);
+    setFolderProgress(undefined);
   }
   useEffect(
     () => () => {
@@ -138,14 +172,14 @@ export default function App() {
   );
   useEffect(() => {
     const before = (e: BeforeUnloadEvent) => {
-      if (dirty) {
+      if (dirty || unexported) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", before);
     return () => window.removeEventListener("beforeunload", before);
-  }, [dirty]);
+  }, [dirty, unexported]);
   useEffect(() => {
     setLimit(100);
   }, [query, filter, tab]);
@@ -153,14 +187,22 @@ export default function App() {
     if (!session) return;
     let active = true;
     metaReady.current = false;
-    Promise.all(
-      session.mods
-        .filter((m) => m.id)
-        .map(async (m) => [m.key, await readMetadata(m.id!)] as const),
-    )
-      .then((items) => {
+    readWorkspace()
+      .then(({ notes }) => {
         if (active) {
-          setMetadata(Object.fromEntries(items));
+          const stored = new Map(
+            notes.map((note) => [normalize(note.modId), note.value]),
+          );
+          setMetadata(
+            Object.fromEntries(
+              session.mods
+                .filter((m) => m.id)
+                .map((m) => [
+                  m.key,
+                  stored.get(normalize(m.id!)) ?? { ...blank },
+                ]),
+            ),
+          );
           metaReady.current = true;
         }
       })
@@ -174,6 +216,27 @@ export default function App() {
       active = false;
     };
   }, [session?.id]);
+  useEffect(() => {
+    let active = true;
+    readWorkspace()
+      .then((state) => {
+        if (!active) return;
+        setUnexported(state.revision > state.exportedRevision);
+        if (state.lastViewed && logGeneration.current === 0)
+          setSession(restoreList(state.lastViewed));
+      })
+      .catch(() =>
+        setMessage(
+          "이 브라우저의 저장 공간을 열지 못했어요. 브라우저 설정을 확인해 주세요.",
+        ),
+      )
+      .finally(() => {
+        if (active) setWorkspaceReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   useEffect(() => {
     setDraft(selected ? (metadata[selected] ?? { ...blank }) : { ...blank });
     setDirty(false);
@@ -200,6 +263,7 @@ export default function App() {
     opener.current?.focus();
   }
   async function loadLog(file: File) {
+    if (fileAction.current) return;
     if (!leaveDraft()) return;
     const ticket = ++logGeneration.current;
     worker.current?.terminate();
@@ -265,6 +329,12 @@ export default function App() {
         setSelected(undefined);
         setDirty(false);
         setSession(next);
+        setUnexported(true);
+        pendingListSave.current = saveLastViewed(snapshot(next)).catch(() => {
+          setMessage(
+            "모드 목록을 이 브라우저에 보관하지 못했어요. 저장파일 내보내기로 보관해 주세요.",
+          );
+        });
         setMetadata({});
         setTab("모드 목록");
         setCategory("");
@@ -286,15 +356,35 @@ export default function App() {
     }
   }
   async function connect(files?: FileList) {
+    if (connecting || fileAction.current) return;
     const ticket = ++generation.current;
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
+    let lastProgress = 0;
+    const report = (
+      value: NonNullable<typeof folderProgress>,
+      force = false,
+    ) => {
+      if (ticket !== generation.current || controller.signal.aborted) return;
+      const now = performance.now();
+      if (force || now - lastProgress >= 100) {
+        lastProgress = now;
+        setFolderProgress(value);
+      }
+    };
+    const start = () => {
+      setMessage("");
+      setConnecting(true);
+      report({ stage: "scan", files: 0 }, true);
+    };
     try {
       let entries;
       if (files) {
-        setConnecting(true);
-        entries = Array.from(files).map((file) => ({
+        start();
+        const selectedFiles = Array.from(files);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        entries = selectedFiles.map((file) => ({
           file,
           path: file.webkitRelativePath || file.name,
         }));
@@ -302,58 +392,183 @@ export default function App() {
         const handle = await (window as any).showDirectoryPicker({
           mode: "read",
         });
-        setConnecting(true);
+        if (ticket !== generation.current || controller.signal.aborted) return;
+        start();
         entries = await walkDirectory(
           handle,
           controller.signal,
           handle.name + "/",
+          (files) => report({ stage: "scan", files }),
         );
       } else {
         folderInput.current?.click();
         return;
       }
-      const indexed = await indexFiles(entries, controller.signal);
+      const indexed = await indexFiles(entries, controller.signal, (progress) =>
+        report(
+          progress,
+          progress.completed === 0 || progress.completed === progress.total,
+        ),
+      );
       if (ticket !== generation.current) return;
       indexed.mode = files ? "fallback" : "picker";
       setFolder(indexed);
       setMessage(`모드 폴더 ${indexed.mods.length}개를 연결했어요.`);
     } catch (e) {
-      if ((e as DOMException).name !== "AbortError")
+      if (
+        ticket === generation.current &&
+        (e as DOMException).name !== "AbortError"
+      )
         setMessage("폴더를 열 수 없어요. 다시 연결하고 접근을 허용해 주세요.");
     } finally {
-      if (ticket === generation.current) setConnecting(false);
+      if (ticket === generation.current) {
+        setConnecting(false);
+        setFolderProgress(undefined);
+      }
     }
   }
+  function cancelFolderLoad() {
+    generation.current++;
+    abort.current?.abort();
+    setConnecting(false);
+    setFolderProgress(undefined);
+    setMessage(
+      folder
+        ? "불러오기를 취소했어요. 기존 연결은 그대로예요."
+        : "불러오기를 취소했어요.",
+    );
+  }
   async function persist(value = draft) {
-    if (!selectedMod?.id) return;
+    if (!selectedMod?.id) return false;
     setDraft(value);
     setDirty(true);
     try {
-      await saveMetadata(selectedMod.id, value);
-      setMetadata((prev) => ({ ...prev, [selectedMod.key]: value }));
-      setDirty(false);
-      setMessage("저장했어요.");
+      const saved = {
+        ...value,
+        customCategory: value.customCategory?.trim() ?? "",
+      };
+      await saveMetadata(selectedMod.id, saved);
+      setMetadata((prev) => ({ ...prev, [selectedMod.key]: saved }));
+      if (draftRef.current === value) {
+        setDraft(saved);
+        setDirty(false);
+      }
+      setUnexported(true);
+      setMessage("이 브라우저에 저장했어요.");
+      return true;
     } catch (e) {
       setMessage(
         e instanceof Error && e.message.startsWith("출처")
           ? e.message
           : "저장하지 못했어요. 작성한 내용은 그대로 있으니 저장 버튼을 다시 눌러 주세요.",
       );
+      return false;
     }
   }
   async function toggleFavorite() {
-    if (!selectedMod?.id) return;
+    if (!selectedMod?.id || fileAction.current) return;
     const key = selectedMod.key;
     const favorite = !(metadata[key]?.favorite ?? false);
     try {
       const stored = metadata[key] ?? (await readMetadata(selectedMod.id));
       const value = { ...stored, favorite };
       await saveMetadata(selectedMod.id, value);
+      setUnexported(true);
       setMetadata((prev) => ({ ...prev, [key]: value }));
       setDraft((prev) => ({ ...prev, favorite }));
       setMessage(favorite ? "즐겨찾기에 추가했어요." : "즐겨찾기에서 뺐어요.");
     } catch {
       setMessage("즐겨찾기를 저장하지 못했어요. 다시 시도해 주세요.");
+    }
+  }
+  async function exportSave() {
+    if (fileAction.current || !workspaceReady) return;
+    fileAction.current = true;
+    setFileBusy(true);
+    try {
+      if (dirty && !(await persist())) return;
+      await pendingListSave.current;
+      const stored = await readWorkspace();
+      const save = createSaveFile(
+        stored.notes,
+        session ? snapshot(session) : stored.lastViewed,
+      );
+      downloadSaveFile(save);
+      const state = await markExported(stored.revision);
+      setUnexported(state.revision > state.exportedRevision);
+      setMessage("저장파일을 내보냈어요. 다운로드 폴더를 확인해 주세요.");
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "저장파일을 내보내지 못했어요. 다시 시도해 주세요.",
+      );
+    } finally {
+      fileAction.current = false;
+      setFileBusy(false);
+    }
+  }
+  async function previewSave(file: File) {
+    if (fileAction.current) return;
+    fileAction.current = true;
+    setFileBusy(true);
+    try {
+      if (file.size > MAX_SAVE_BYTES)
+        throw new Error(
+          "저장파일이 너무 커요. 10MB 이하의 파일을 선택해 주세요.",
+        );
+      const save = parseSaveFile(await file.text());
+      const existing = new Set(
+        (await readWorkspace()).notes.map((note) => normalize(note.modId)),
+      );
+      setPendingImport({
+        save,
+        conflicts: save.notes.filter((note) =>
+          existing.has(normalize(note.modId)),
+        ).length,
+      });
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "저장파일을 읽지 못했어요.",
+      );
+    } finally {
+      fileAction.current = false;
+      setFileBusy(false);
+    }
+  }
+  async function applySave() {
+    if (!pendingImport || fileAction.current || !leaveDraft()) return;
+    fileAction.current = true;
+    setFileBusy(true);
+    try {
+      await pendingListSave.current;
+      const state = await importWorkspace(pendingImport.save);
+      logGeneration.current++;
+      worker.current?.terminate();
+      setBusy(false);
+      if (pendingImport.save.lastViewed) disconnect();
+      setSelected(undefined);
+      setDirty(false);
+      setMetadata({});
+      setBaseline(undefined);
+      setResolution("");
+      if (pendingImport.save.lastViewed)
+        setSession(restoreList(pendingImport.save.lastViewed));
+      else if (session) setSession({ ...session, id: crypto.randomUUID() });
+      else if (state.lastViewed) setSession(restoreList(state.lastViewed));
+      setUnexported(state.revision > state.exportedRevision);
+      setTab("모드 목록");
+      setCategory("");
+      setFavoritesOnly(false);
+      setPendingImport(undefined);
+      setMessage(
+        "저장파일을 불러왔어요. 합친 기록은 다시 내보내 보관할 수 있어요.",
+      );
+    } catch {
+      setMessage("저장파일을 적용하지 못했어요. 기존 기록은 그대로예요.");
+    } finally {
+      fileAction.current = false;
+      setFileBusy(false);
     }
   }
   const evidence = (numbers: number[]) => (
@@ -400,6 +615,12 @@ export default function App() {
     localMatches.length === 1
       ? localMatches[0]
       : localMatches.find((m) => m.root === chosenRoot);
+  const detailFramework =
+    local?.framework &&
+    local.framework !== "미확인" &&
+    local.framework !== "기타"
+      ? local.framework
+      : (selectedMod?.framework ?? "미확인");
   return (
     <div className={"app " + (selected ? "has-detail" : "")}>
       <Sidebar
@@ -408,6 +629,13 @@ export default function App() {
         tab={tab}
         category={category}
         favoritesOnly={favoritesOnly}
+        customCategories={[
+          ...new Set(
+            Object.values(metadata)
+              .map((m) => m.customCategory)
+              .filter((c): c is string => !!c),
+          ),
+        ]}
         onTab={(t) => {
           setTab(t as typeof tab);
           setCategory("");
@@ -453,14 +681,37 @@ export default function App() {
                 )}
             </h1>
           </div>
-          <button
-            className="log-button"
-            disabled={busy}
-            onClick={() => logInput.current?.click()}
-          >
-            <Icon name={session ? "refresh" : "upload"} size={19} />
-            {session ? "로그 교체" : "SMAPI 로그 불러오기"}
-          </button>
+          <div className="header-actions">
+            <button
+              disabled={!workspaceReady || fileBusy || busy}
+              onClick={() => saveInput.current?.click()}
+            >
+              저장파일 불러오기
+            </button>
+            <button
+              disabled={!workspaceReady || fileBusy || busy}
+              onClick={() => void exportSave()}
+            >
+              저장파일 내보내기
+            </button>
+            {session && (
+              <button
+                className="log-button"
+                disabled={busy || fileBusy}
+                onClick={() => logInput.current?.click()}
+              >
+                <Icon name={session ? "refresh" : "upload"} size={19} />
+                {session ? "로그 교체" : "SMAPI 로그 불러오기"}
+              </button>
+            )}
+            <small className="save-state">
+              {fileBusy
+                ? "저장파일 처리 중"
+                : dirty || unexported
+                  ? "파일로 내보내지 않은 변경이 있어요"
+                  : "기록은 이 브라우저에 보관돼요"}
+            </small>
+          </div>
         </header>
         <input
           ref={logInput}
@@ -484,14 +735,73 @@ export default function App() {
             e.target.value = "";
           }}
         />
+        <input
+          ref={saveInput}
+          type="file"
+          accept=".json,.modgarden.json,application/json"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void previewSave(file);
+            event.target.value = "";
+          }}
+        />
+        {pendingImport && (
+          <ImportSaveDialog
+            save={pendingImport.save}
+            conflicts={pendingImport.conflicts}
+            busy={fileBusy}
+            onClose={() => setPendingImport(undefined)}
+            onConfirm={() => void applySave()}
+          />
+        )}
         <div
           role="status"
-          className={"status " + (message || busy || connecting ? "show" : "")}
+          className={"status " + (message || busy ? "show" : "")}
         >
           {busy ? "분석 중… " : ""}
-          {connecting ? "모드 폴더 확인 중… " : ""}
           {message}
         </div>
+        {connecting && folderProgress && (
+          <section className="folder-progress" aria-label="모드 불러오기">
+            <div className="folder-progress-heading">
+              <strong>모드를 불러오고 있어요</strong>
+              <button onClick={cancelFolderLoad}>불러오기 취소</button>
+            </div>
+            <p aria-live="polite" aria-atomic="true">
+              {folderProgress.stage === "scan"
+                ? `폴더에서 파일을 찾고 있어요 · ${folderProgress.files.toLocaleString()}개 발견`
+                : `${folderProgress.stage === "images" ? "이미지 미리보기를 준비하고 있어요" : "모드 정보를 확인하고 있어요"} · ${folderProgress.completed.toLocaleString()} / ${folderProgress.total.toLocaleString()}개`}
+            </p>
+            <progress
+              aria-label={
+                folderProgress.stage === "scan"
+                  ? "폴더 확인"
+                  : folderProgress.stage === "images"
+                    ? "이미지 미리보기 준비"
+                    : "모드 정보 확인"
+              }
+              max={
+                folderProgress.stage !== "scan"
+                  ? Math.max(1, folderProgress.total)
+                  : undefined
+              }
+              value={
+                folderProgress.stage !== "scan"
+                  ? folderProgress.completed
+                  : undefined
+              }
+            />
+            <small>모드가 많으면 시간이 조금 걸릴 수 있어요.</small>
+          </section>
+        )}
+        {session?.snapshot && (
+          <p className="notice">
+            저장한 모드 목록이에요. 현재 설치 상태와 오류를 확인하려면 새 SMAPI
+            로그를 불러와 주세요. 이미지는 Mods 폴더를 다시 연결하면 볼 수
+            있어요.
+          </p>
+        )}
         {resolution && <p className="notice">새 로그 확인: {resolution}</p>}
         {!session ? (
           <main
@@ -512,7 +822,15 @@ export default function App() {
               <br />
               한곳에서 찾아보세요.
             </h2>
-            <p>SMAPI 로그를 여기에 놓거나 위 버튼으로 불러와 주세요.</p>
+            <button
+              className="primary welcome-upload"
+              disabled={busy || fileBusy}
+              onClick={() => logInput.current?.click()}
+            >
+              <Icon name="upload" size={22} />
+              {busy ? "로그를 확인하고 있어요" : "SMAPI 로그 불러오기"}
+            </button>
+            <p>로그 파일을 여기에 끌어다 놓아도 돼요.</p>
             <p>
               모드 목록과 오류를 확인할 수 있어요. 이미지는 Mods 폴더를 연결하면
               볼 수 있어요.
@@ -527,7 +845,7 @@ export default function App() {
               <summary>
                 <Icon name="folder" size={15} />
                 <strong>{session.name}</strong>
-                <span>로그 정보</span>
+                <span>{session.snapshot ? "목록 정보" : "로그 정보"}</span>
                 <Icon name="chevron" size={14} />
               </summary>
               <div className="session-content">
@@ -539,7 +857,7 @@ export default function App() {
                   기록: {session.loggedAt ?? "정보 없음"} · 가져옴:{" "}
                   {new Date(session.importedAt).toLocaleString("ko-KR")}
                 </small>
-                {session.partial && (
+                {session.partial && !session.snapshot && (
                   <p className="notice">
                     로그에서 일부 정보만 확인했어요. 일반 모드{" "}
                     {session.declaredMods !== undefined
@@ -883,27 +1201,30 @@ export default function App() {
                   ))}
                 {tab === "오류 및 경고" && (
                   <>
-                    {[
-                      "실행 실패",
-                      "게임 중 오류",
-                      "주의",
-                      "자동 보정",
-                      "업데이트",
-                    ]
+                    {priorities
                       .filter((severity) =>
                         session.issues.some(
                           (i) =>
-                            i.severity === severity &&
+                            explainIssue(i).priority === severity &&
                             matches(i.title + " " + i.detail, query),
                         ),
                       )
                       .map((severity) => (
                         <section key={severity}>
-                          <h2>{label(severity)}</h2>
+                          <h2 className="issue-group-title">
+                            {severity}{" "}
+                            <span>
+                              {
+                                session.issues.filter(
+                                  (i) => explainIssue(i).priority === severity,
+                                ).length
+                              }
+                            </span>
+                          </h2>
                           {session.issues
                             .filter(
                               (i) =>
-                                i.severity === severity &&
+                                explainIssue(i).priority === severity &&
                                 matches(i.title + " " + i.detail, query),
                             )
                             .map((i) => {
@@ -920,6 +1241,7 @@ export default function App() {
                                     evidence={evidence}
                                   />
                                 );
+                              const advice = explainIssue(i);
                               const info = i.missingId
                                 ? catalog[normalize(i.missingId)]
                                 : undefined;
@@ -927,21 +1249,30 @@ export default function App() {
                                 ? impact(i.missingId, deps)
                                 : undefined;
                               return (
-                                <article className="panel" key={i.id}>
+                                <article
+                                  className="panel issue-card"
+                                  key={i.id}
+                                >
+                                  <span
+                                    className="issue-priority"
+                                    data-priority={advice.priority}
+                                  >
+                                    {advice.priority}
+                                  </span>
                                   <h3>
                                     {info
                                       ? info.name + " 선행 모드 누락"
-                                      : issueTitle(i.title)}
+                                      : advice.title}
                                   </h3>
-                                  <p className="pre-wrap">
-                                    {i.severity === "업데이트"
-                                      ? i.detail
-                                      : i.missingId
-                                        ? "필요한 선행 모드를 찾지 못했어요."
-                                        : i.severity === "게임 중 오류"
-                                          ? "게임을 진행하는 중 오류가 생겼어요. 로그 원문에서 자세한 내용을 확인해 주세요."
-                                          : i.title}
-                                  </p>
+                                  {!!i.affected.length && (
+                                    <p className="issue-mods">
+                                      관련 모드:{" "}
+                                      {i.affected.map(nameOf).join(", ")}
+                                    </p>
+                                  )}
+                                  <p>{advice.summary}</p>
+                                  <h4>이렇게 해보세요</h4>
+                                  <p>{advice.action}</p>
                                   {i.missingId && (
                                     <>
                                       <code>{i.missingId}</code>
@@ -1037,18 +1368,6 @@ export default function App() {
                                       모드 배포 글
                                     </a>
                                   )}
-                                  {i.severity === "주의" && (
-                                    <p>
-                                      {i.title === "원본 변경 감지"
-                                        ? "직접 변경한 리텍이라면 그대로 사용해도 돼요."
-                                        : i.title === "저장 형식 변경"
-                                          ? "이 모드를 빼기 전에는 세이브 파일을 백업해 주세요."
-                                          : "로그 원문에서 관련 모드와 내용을 확인해 주세요."}
-                                    </p>
-                                  )}
-                                  {i.severity === "자동 보정" && (
-                                    <p>SMAPI가 자동으로 수정했어요.</p>
-                                  )}
                                   {evidence(i.lines)}
                                 </article>
                               );
@@ -1056,7 +1375,11 @@ export default function App() {
                         </section>
                       ))}
                     {!session.issues.length && (
-                      <p>이 로그에는 오류나 경고가 없어요.</p>
+                      <p>
+                        {session.snapshot
+                          ? "저장한 목록에는 오류 기록이 없어요. 새 SMAPI 로그를 불러와 확인해 주세요."
+                          : "이 로그에는 오류나 경고가 없어요."}
+                      </p>
                     )}
                   </>
                 )}
@@ -1117,7 +1440,7 @@ export default function App() {
                     </div>
                     <span
                       className={
-                        "framework-badge " + selectedMod.framework.toLowerCase()
+                        "framework-badge " + detailFramework.toLowerCase()
                       }
                     >
                       {(
@@ -1125,8 +1448,9 @@ export default function App() {
                           CP: "Content Patcher",
                           AT: "Alternative Textures",
                           FS: "Fashion Sense",
+                          JA: "Json Assets",
                         } as Record<string, string>
-                      )[selectedMod.framework] ??
+                      )[detailFramework] ??
                         (selectedMod.type === "DLL"
                           ? "일반 모드"
                           : "콘텐츠 팩")}
@@ -1209,7 +1533,7 @@ export default function App() {
                             setDraft({ ...draft, usageMemo });
                             setDirty(true);
                           }}
-                          onSave={() => void persist()}
+                          onSave={() => void exportSave()}
                           connected={!!folder}
                           onConnect={() => void connect()}
                         />
@@ -1248,6 +1572,34 @@ export default function App() {
                                 }}
                               />
                             </label>
+                            <label>
+                              사용자 지정 카테고리
+                              <input
+                                value={draft.customCategory ?? ""}
+                                maxLength={80}
+                                list="custom-categories"
+                                placeholder="예: 농장 꾸미기"
+                                onChange={(event) => {
+                                  setDraft({
+                                    ...draft,
+                                    customCategory: event.target.value,
+                                  });
+                                  setDirty(true);
+                                }}
+                              />
+                            </label>
+                            <datalist id="custom-categories">
+                              {[
+                                ...new Set(
+                                  Object.values(metadata)
+                                    .map((m) => m.customCategory)
+                                    .filter(Boolean),
+                                ),
+                              ].map((c) => (
+                                <option key={c} value={c} />
+                              ))}
+                            </datalist>
+                            <small>비워두면 모드 내용에 따라 분류해요.</small>
                             {safeUrl(draft.sourceUrl) && (
                               <a
                                 href={safeUrl(draft.sourceUrl)!}
@@ -1263,13 +1615,17 @@ export default function App() {
                             </p>
                             <button
                               className="primary"
-                              onClick={() => persist()}
+                              onClick={() => void exportSave()}
                             >
-                              저장{dirty ? " · 변경 있음" : ""}
+                              저장하고 파일 내보내기
+                              {dirty ? " · 변경 있음" : ""}
                             </button>
                           </>
                         ) : (
-                          <p>모드 ID를 찾지 못해 메모를 저장할 수 없어요.</p>
+                          <p>
+                            이 로그에서는 모드를 구분하기 어려워 메모를 저장할
+                            수 없어요. 전체 로그를 다시 불러와 주세요.
+                          </p>
                         )}
                       </section>
                     ) : (
@@ -1284,7 +1640,7 @@ export default function App() {
                             <dd>{selectedMod.version ?? "정보 없음"}</dd>
                           </div>
                           <div>
-                            <dt>상태</dt>
+                            <dt>{session.snapshot ? "마지막 상태" : "상태"}</dt>
                             <dd>
                               <span
                                 className={
@@ -1348,7 +1704,7 @@ export default function App() {
                                   {i.indirect.map(nameOf).join(", ") || "없음"}
                                 </p>
                                 <p>
-                                  선택 연동 모드:{" "}
+                                  함께 사용할 수 있는 모드:{" "}
                                   {i.optional.map(nameOf).join(", ") || "없음"}
                                 </p>
                               </>
@@ -1358,21 +1714,26 @@ export default function App() {
                         {session.events.some((e) => e.modKey === selected) && (
                           <h3>변경 대상</h3>
                         )}
-                        {session.events
-                          .filter((e) => e.modKey === selected)
-                          .map((e) => (
-                            <p key={e.line}>
-                              {targetLabel(e.target)} · {label(e.action)} ·{" "}
-                              {e.line}줄
-                            </p>
-                          ))}
+                        {[
+                          ...new Set(
+                            session.events
+                              .filter((e) => e.modKey === selected)
+                              .map((e) => targetLabel(e.target)),
+                          ),
+                        ].map((target) => (
+                          <p key={target}>{target}</p>
+                        ))}
                         {session.issues.some((i) =>
                           i.affected.includes(selectedMod.key),
                         ) && <h3>관련 문제</h3>}
                         {session.issues
                           .filter((i) => i.affected.includes(selectedMod.key))
                           .map((i) => (
-                            <p key={i.id}>{issueTitle(i.title)}</p>
+                            <div key={i.id}>
+                              <strong>{explainIssue(i).title}</strong>
+                              <p>{explainIssue(i).summary}</p>
+                              <p>{explainIssue(i).action}</p>
+                            </div>
                           ))}
                         {!folder ? (
                           <div className="detail-connect">
@@ -1397,8 +1758,8 @@ export default function App() {
                         ) : null}
                         {local && local.version !== selectedMod.version && (
                           <p className="notice">
-                            버전 차이 · 로그 {selectedMod.version} / 폴더{" "}
-                            {local.version}
+                            게임 실행 때와 폴더의 모드 버전이 달라요. 게임을
+                            다시 실행한 뒤 새 로그로 확인해 주세요.
                           </p>
                         )}
                         {local && !!local.notes.length && (
@@ -1418,7 +1779,7 @@ export default function App() {
           </>
         )}
         <footer>
-          다시 접속하면 로그와 Mods 폴더를 불러와 주세요.{" "}
+          기록은 이 브라우저에 보관돼요. 다른 PC에서는 저장파일을 불러와 주세요.{" "}
           {offlineReady
             ? " · 오프라인 사용 가능"
             : import.meta.env.DEV

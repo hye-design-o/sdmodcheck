@@ -3,7 +3,15 @@ import { Icon } from "./Icon";
 import { imageHint } from "../core/copy";
 import { useEffect, useRef, useState } from "react";
 import { type LocalAsset, type FolderMod } from "../core/model";
-function Preview({ asset, onOpen }: { asset: LocalAsset; onOpen: () => void }) {
+function Preview({
+  asset,
+  onOpen,
+  showSize = true,
+}: {
+  asset: LocalAsset;
+  onOpen: () => void;
+  showSize?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState(""),
     [size, setSize] = useState(""),
@@ -50,7 +58,7 @@ function Preview({ asset, onOpen }: { asset: LocalAsset; onOpen: () => void }) {
           <span>이미지 불러오는 중</span>
         )}
       </button>
-      <small>{size || error}</small>
+      {error ? <small>{error}</small> : showSize && <small>{size}</small>}
     </div>
   );
 }
@@ -108,6 +116,7 @@ export function Images({
               ) : (
                 <Preview
                   asset={a}
+                  showSize={!compact}
                   onOpen={() => {
                     trigger.current = document.activeElement as HTMLElement;
                     setOpened(a);

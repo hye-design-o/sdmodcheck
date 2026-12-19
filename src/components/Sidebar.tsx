@@ -29,19 +29,21 @@ export function Sidebar({
   onConnect,
   onDisconnect,
   offlineReady,
+  customCategories,
 }: {
   session?: Session;
   folder?: FolderIndex;
   tab: string;
   onTab: (tab: string) => void;
-  category: Category | "";
-  onCategory: (category: Category | "") => void;
+  category: string;
+  onCategory: (category: string) => void;
   favoritesOnly: boolean;
   onFavorites: () => void;
   connecting: boolean;
   onConnect: () => void;
   onDisconnect: () => void;
   offlineReady: boolean;
+  customCategories: string[];
 }) {
   return (
     <aside className="sidebar" aria-label="탐색 메뉴">
@@ -89,7 +91,7 @@ export function Sidebar({
       </nav>
       <div className="category-nav">
         <p className="nav-label">카테고리</p>
-        {categories.map((c) => (
+        {[...new Set([...categories, ...customCategories])].map((c) => (
           <button
             key={c}
             disabled={!session}
@@ -97,7 +99,7 @@ export function Sidebar({
             aria-label={c}
             onClick={() => onCategory(category === c ? "" : c)}
           >
-            <Icon name={icons[c]} />
+            <Icon name={icons[c as Category] ?? "folder"} />
             <span>{c}</span>
           </button>
         ))}

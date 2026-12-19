@@ -1,4 +1,4 @@
-export type Framework = "CP" | "AT" | "FS" | "기타" | "미확인";
+export type Framework = "CP" | "AT" | "FS" | "JA" | "기타" | "미확인";
 export interface Mod {
   key: string;
   id?: string;
@@ -37,6 +37,7 @@ export interface Issue {
   affected: string[];
   missingId?: string;
   runtime?: RuntimeDiagnosis;
+  source?: string;
   url?: string;
 }
 export interface Session {
@@ -61,6 +62,7 @@ export interface Session {
   parsedPacks: number;
   partial: boolean;
   hasTrace: boolean;
+  snapshot?: boolean;
 }
 export interface Metadata {
   memo: string;
@@ -68,6 +70,7 @@ export interface Metadata {
   coverRelativePath: string;
   usageMemo?: string;
   favorite?: boolean;
+  customCategory?: string;
   updatedAt?: string;
 }
 export interface LocalAsset {
@@ -86,6 +89,7 @@ export interface FolderMod {
   assets: LocalAsset[];
   notes: string[];
   usage?: UsageInfo;
+  preview?: LocalAsset;
 }
 export interface FolderIndex {
   mods: FolderMod[];
@@ -101,6 +105,7 @@ export const framework = (id: string): Framework =>
       "pathoschild.contentpatcher": "CP",
       "peacefulend.alternativetextures": "AT",
       "peacefulend.fashionsense": "FS",
+      "spacechase0.jsonassets": "JA",
     }) as Record<string, Framework>
   )[normalize(id)] ?? "기타";
 

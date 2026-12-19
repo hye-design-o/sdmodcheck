@@ -46,9 +46,14 @@ export function coverFor(folder: FolderMod | undefined, meta?: Metadata) {
   return (
     folder?.assets.find(
       (a) => a.kind === "image" && a.path === meta?.coverRelativePath,
-    ) ?? folder?.assets.find((a) => a.kind === "image")
+    ) ??
+    folder?.preview ??
+    folder?.assets.find((a) => a.kind === "image")
   );
 }
 export function displayName(name: string) {
-  return name.replace(/^\[?(?:\((?:CP|AT|FS)\)|\[(?:CP|AT|FS)\])\s*/i, "");
+  return name.replace(
+    /^\[?(?:\((?:CP|AT|FS|JA)\)|\[(?:CP|AT|FS|JA)\])\s*/i,
+    "",
+  );
 }

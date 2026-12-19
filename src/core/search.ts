@@ -35,6 +35,23 @@ export function targetLabel(target: string) {
         "LooseSprites/Fence1": "나무 울타리",
         "LooseSprites/Fence5": "단단한 나무 울타리",
       } as Record<string, string>
-    )[target] ?? target
+    )[target] ??
+    (/(?:Data\/Furniture|TileSheets\/furniture)/i.test(target)
+      ? "가구"
+      : /BigCraftables|Craftables/i.test(target)
+        ? "제작 기계"
+        : /Buildings/i.test(target)
+          ? "건물"
+          : /Portraits\//i.test(target)
+            ? "초상화"
+            : /Characters\/Farmer|hairstyles|shirts|pants|hats/i.test(target)
+              ? "의상 · 헤어"
+              : /Characters\//i.test(target)
+                ? "캐릭터"
+                : /^Maps\//i.test(target)
+                  ? "지도"
+                  : /Objects|ObjectInformation/i.test(target)
+                    ? "아이템"
+                    : "기타 리텍")
   );
 }

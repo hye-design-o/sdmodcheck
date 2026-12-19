@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync, existsSync } from "node:fs";
+test.beforeEach(async ({ page }) => {
+  page.on("dialog", (dialog) =>
+    dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss(),
+  );
+});
 const spec = readFileSync("plan/Stardew-Mod-Library-Spec.md", "utf8");
 const sample = spec.match(/```text\n([\s\S]+?)\n```/)![1];
 async function upload(page: any, raw = sample) {
@@ -59,7 +64,7 @@ test("로그 검색·직접/연쇄 진단·불량 로그 복구·오프라인", 
   await context.setOffline(true);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "스타듀 모드 라이브러리" }),
+    page.locator(".notice").filter({ hasText: "저장한 모드 목록이에요" }),
   ).toBeVisible();
   const fonts = await page.evaluate(async () => {
     const weights = [100, 200, 300, 400, 500, 600, 700, 800, 900];
@@ -108,12 +113,26 @@ test("실제 폴더·중복 없는 연결·이미지 확대·메모 복원·연�
     .getByRole("textbox", { name: "메모", exact: true })
     .fill("테스트 메모: 가구");
   await page
-    .getByRole("button", { name: "저장 · 변경 있음", exact: true })
+    .getByRole("button", {
+      name: "저장하고 파일 내보내기 · 변경 있음",
+      exact: true,
+    })
     .click();
   await page
     .getByRole("button", { name: "대표 이미지 지정", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("저장했어요");
+  const coverDownload = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "저장파일 내보내기", exact: true })
+    .click();
+  const coverFile = JSON.parse(
+    readFileSync((await (await coverDownload).path())!, "utf8"),
+  );
+  expect(
+    coverFile.notes.find((note: any) => note.modId === "ob7.furnicatalogue")
+      .value.coverRelativePath,
+  ).not.toBe("");
   await page.locator(".detail .image-button").first().click();
   await expect(page.locator("dialog[open]")).toBeVisible();
   await page.getByRole("button", { name: "4배", exact: true }).click();
@@ -230,16 +249,23 @@ test("사용법 탭: 설명서·한국어 설정·단축키·원본·내 사용�
     expect(await page.locator('.usage a[href^="javascript:"]').count()).toBe(0);
     await expect(page.locator(".usage-raw")).not.toHaveAttribute("open", "");
     await page.getByLabel("기억할 사용법").fill("내 팁: 상자 정리는 B");
-    await page.getByRole("button", { name: "사용법 저장 · 변경 있음" }).click();
-    await expect(page.getByRole("status")).toContainText("저장했어요");
+    await page
+      .getByRole("button", {
+        name: "사용법 저장하고 파일 내보내기 · 변경 있음",
+      })
+      .click();
+    await expect(page.getByRole("status")).toContainText("내보냈어요");
     await page.getByRole("tab", { name: "메모", exact: true }).click();
     await page
       .getByRole("textbox", { name: "메모", exact: true })
       .fill("기존 메모 유지");
     await page
-      .getByRole("button", { name: "저장 · 변경 있음", exact: true })
+      .getByRole("button", {
+        name: "저장하고 파일 내보내기 · 변경 있음",
+        exact: true,
+      })
       .click();
-    await expect(page.getByRole("status")).toContainText("저장했어요");
+    await expect(page.getByRole("status")).toContainText("내보냈어요");
     await page.getByRole("tab", { name: "사용법", exact: true }).click();
     await expect(page.getByLabel("기억할 사용법")).toHaveValue(
       "내 팁: 상자 정리는 B",
@@ -285,9 +311,7 @@ test("QA 설정 오류: 단일 카드·항목별 횟수·원문 접기·관련 A
   ).toHaveCount(0);
   const card = page.locator(".runtime-issue");
   await expect(card).toHaveCount(1);
-  await expect(
-    card.getByText("게임 중 오류 › 모드 설정", { exact: true }),
-  ).toBeVisible();
+  await expect(card.getByText("확인 필요", { exact: true })).toBeVisible();
   await expect(
     card.getByText("설정 2개 · 오류 12회", { exact: true }),
   ).toBeVisible();
@@ -335,7 +359,7 @@ test("Mod Garden: 카드·목록·즐겨찾기·검색 단축키·반응형 상�
   await page.setViewportSize({ width: 1540, height: 1000 });
   await page.goto("/");
   await upload(page, readFileSync("reference/SMAPI-latest.txt", "utf8"));
-  await expect(page.locator(".mod-grid")).toBeVisible();
+  await expect(page.locator(".mod-list")).toBeVisible();
   expect(await page.locator("img").count()).toBe(0);
   await page.locator("input[type=file]").nth(1).setInputFiles("reference");
   await expect(page.getByRole("status")).toContainText(
@@ -386,4 +410,371 @@ test("Mod Garden: 카드·목록·즐겨찾기·검색 단축키·반응형 상�
   await upload(page, readFileSync("reference/SMAPI-latest.txt", "utf8"));
   await page.getByRole("button", { name: "즐겨찾기", exact: true }).click();
   await expect(page.locator(".mod-card")).toHaveCount(1);
+});
+
+test("모드 120개 불러오기: 파일 탐색·진행률·취소·기존 연결 유지", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await upload(page);
+  await page.evaluate(() => {
+    let attempts = 0;
+    Object.defineProperty(window, "showDirectoryPicker", {
+      configurable: true,
+      value: async () => {
+        const count = attempts++ === 0 ? 1 : 120;
+        const pause = (ms: number) =>
+          new Promise((resolve) => setTimeout(resolve, ms));
+        return {
+          name: "Mods",
+          async *values() {
+            for (let i = 0; i < count; i++) {
+              const raw = JSON.stringify({
+                UniqueID: `test.mod${i}`,
+                Name: `테스트 모드 ${i}`,
+                Version: "1.0",
+              });
+              yield {
+                kind: "directory",
+                name: `Mod${i}`,
+                async *values() {
+                  yield {
+                    kind: "file",
+                    name: "manifest.json",
+                    getFile: async () => {
+                      await pause(4);
+                      const file = new File([raw], "manifest.json", {
+                        type: "application/json",
+                      });
+                      Object.defineProperty(file, "text", {
+                        value: async () => {
+                          await pause(8);
+                          return raw;
+                        },
+                      });
+                      return file;
+                    },
+                  };
+                },
+              };
+            }
+          },
+        };
+      },
+    });
+  });
+  await page.locator(".folder-connect").click();
+  await expect(page.getByRole("status")).toContainText(
+    "모드 폴더 1개를 연결했어요.",
+  );
+  await page.locator(".folder-connect").click();
+  const panel = page.getByRole("region", { name: "모드 불러오기" });
+  await expect(panel).toBeVisible();
+  await expect(
+    panel.getByRole("progressbar", { name: "폴더 확인" }),
+  ).not.toHaveAttribute("value");
+  const progress = panel.getByRole("progressbar", { name: "모드 정보 확인" });
+  await expect(progress).toHaveAttribute("max", "120");
+  await expect
+    .poll(async () => Number(await progress.getAttribute("value")))
+    .toBeGreaterThan(0);
+  await page.screenshot({
+    path: "test-results/folder-progress.png",
+    fullPage: false,
+  });
+  await page
+    .getByRole("button", { name: "불러오기 취소", exact: true })
+    .click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText(
+    "기존 연결은 그대로예요",
+  );
+  await expect(page.locator(".connection-actions")).toContainText(
+    "1개 폴더 연결",
+  );
+  await page.locator(".folder-connect").click();
+  await expect(page.getByRole("status")).toContainText(
+    "모드 폴더 120개를 연결했어요.",
+  );
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator(".connection-actions")).toContainText(
+    "120개 폴더 연결",
+  );
+});
+
+test("첫 화면 중앙 버튼·기본 목록·JA·오류 해석과 중요도", async ({ page }) => {
+  await page.goto("/");
+  const uploadButton = page
+    .locator("main.empty")
+    .getByRole("button", { name: "SMAPI 로그 불러오기" });
+  await expect(uploadButton).toBeVisible();
+  await expect(page.locator("header .log-button")).toHaveCount(0);
+  await expect(page.locator("body")).toHaveCSS("font-size", "16px");
+  await expect(page.locator("main.empty small")).toHaveCSS("font-size", "14px");
+  await page.screenshot({ path: "test-results/welcome.png" });
+  const raw = [
+    "[10:00:00 TRACE SMAPI] (JA) Fruit Pack (from Mods/Fruit, ID: Demo.Fruit) [content pack]...",
+    "[10:00:00 INFO SMAPI] Loaded 1 content packs:",
+    "[10:00:00 INFO SMAPI] (JA) Fruit Pack 1.0 by Demo | for Json Assets | Fruit",
+    "[10:00:01 ERROR SMAPI] - Duplicate 1.0 because you have multiple copies of the mod installed.",
+    "[10:00:02 ERROR Content Patcher] Could not apply patch Demo/EditImage: invalid patch.",
+    "[10:00:03 WARN SMAPI] Some game files are modified or corrupted.",
+    "[10:00:04 WARN game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.",
+  ].join("\n");
+  await upload(page, raw);
+  await expect(page.locator(".mod-list")).toBeVisible();
+  await expect(page.locator(".mod-list .mod-art")).toHaveCount(0);
+  await page.getByRole("button", { name: "JA", exact: true }).click();
+  await expect(page.locator(".mod-card")).toHaveCount(1);
+  await expect(page.locator(".framework-badge.ja")).toHaveText("JA");
+  await page
+    .getByRole("button", { name: "(JA) Fruit Pack", exact: true })
+    .click();
+  const detail = page.getByRole("complementary", { name: "모드 상세" });
+  await expect(detail).toContainText("Json Assets");
+  await expect(detail.getByText("Demo.Fruit", { exact: true })).toBeHidden();
+  await expect(detail.locator(".mod-facts > div").first()).toHaveCSS(
+    "font-size",
+    "16px",
+  );
+  await detail.getByRole("button", { name: "닫기", exact: true }).click();
+  await page.getByRole("button", { name: "오류 및 경고", exact: true }).click();
+  await expect(page.locator(".issue-group-title")).toHaveText([
+    "해결 필요 1",
+    "확인 필요 1",
+    "참고사항 1",
+    "자동해결 1",
+  ]);
+  await expect(
+    page.getByRole("heading", { name: "같은 모드가 여러 번 설치됐어요" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "일부 리텍을 적용하지 못했어요" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("직접 변경한 리텍이라면 그대로 사용해도 돼요.", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(page.locator(".issue-card pre").first()).toBeHidden();
+  await page.screenshot({
+    path: "test-results/issues-priority.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("저장파일: 기존 기록 유지·내보내기·다른 브라우저 복원·오프라인·잘못된 파일", async ({
+  page,
+  browser,
+}) => {
+  // A v1 database must survive migration to the new workspace store.
+  await page.goto("/fonts/README.md");
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("stardew-mod-library", 1);
+      request.onupgradeneeded = () =>
+        request.result.createObjectStore("metadata");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("metadata", "readwrite");
+        tx.objectStore("metadata").put(
+          { memo: "이전 메모", sourceUrl: "", coverRelativePath: "" },
+          "내 PC:demo.mod",
+        );
+        tx.objectStore("metadata").put(
+          { memo: "목록 밖 기록", sourceUrl: "", coverRelativePath: "" },
+          "내 PC:other.mod",
+        );
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+      };
+    });
+  });
+  await page.goto("/");
+  await upload(
+    page,
+    "[10:00:00 TRACE SMAPI] Demo Mod (from Mods/Demo, ID: Demo.Mod) [content pack]...\n[10:00:00 INFO SMAPI] Loaded 1 content packs:\n[10:00:00 INFO SMAPI] Demo Mod 1.0 by Author | for Content Patcher | Demo",
+  );
+  await page.getByRole("button", { name: "Demo Mod", exact: true }).click();
+  await page.getByRole("tab", { name: "메모", exact: true }).click();
+  await expect(
+    page.getByRole("textbox", { name: "메모", exact: true }),
+  ).toHaveValue("이전 메모");
+  await page
+    .getByRole("button", { name: "즐겨찾기 추가", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "메모", exact: true })
+    .fill("나의 농장 메모");
+  await page
+    .getByLabel("출처 링크", { exact: true })
+    .fill("https://example.com/mod");
+  await page
+    .getByLabel("사용자 지정 카테고리", { exact: true })
+    .fill("농장 꾸미기");
+  await page.getByRole("tab", { name: "사용법", exact: true }).click();
+  await page.getByLabel("기억할 사용법").fill("상자는 B로 열기");
+  expect(
+    await page.evaluate(() => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    }),
+  ).toBe(true);
+  const downloadEvent = page.waitForEvent("download");
+  await page
+    .getByRole("button", {
+      name: "사용법 저장하고 파일 내보내기 · 변경 있음",
+      exact: true,
+    })
+    .click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toMatch(/\.modgarden\.json$/);
+  const file = JSON.parse(readFileSync((await download.path())!, "utf8"));
+  expect(file.notes).toHaveLength(2);
+  expect(
+    file.notes.find((n: any) => n.modId === "demo.mod").value,
+  ).toMatchObject({
+    favorite: true,
+    memo: "나의 농장 메모",
+    usageMemo: "상자는 B로 열기",
+    customCategory: "농장 꾸미기",
+    sourceUrl: "https://example.com/mod",
+  });
+  expect(JSON.stringify(file)).not.toContain("Mods/Demo");
+  await expect(page.getByRole("status")).toContainText("내보냈어요");
+  expect(
+    await page.evaluate(() => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    }),
+  ).toBe(false);
+  await expect(
+    page.locator(".category-nav").getByRole("button", { name: "농장 꾸미기" }),
+  ).toBeVisible();
+
+  const otherContext = await browser.newContext();
+  try {
+    const other = await otherContext.newPage();
+    other.on("dialog", (d) => d.accept());
+    await other.goto("http://127.0.0.1:4173/");
+    await other.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await other.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await otherContext.setOffline(true);
+    await other
+      .locator("input[type=file]")
+      .nth(2)
+      .setInputFiles({
+        name: "my.modgarden.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(file)),
+      });
+    const dialog = other.getByRole("dialog", { name: "저장파일 불러오기" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "불러오기", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      other.locator(".notice").filter({ hasText: "저장한 모드 목록이에요" }),
+    ).toBeVisible();
+    await other.getByRole("button", { name: "즐겨찾기", exact: true }).click();
+    await expect(other.locator(".mod-card")).toHaveCount(1);
+    await other.getByRole("button", { name: "Demo Mod", exact: true }).click();
+    await other.getByRole("tab", { name: "메모", exact: true }).click();
+    await expect(
+      other.getByRole("textbox", { name: "메모", exact: true }),
+    ).toHaveValue("나의 농장 메모");
+    await expect(
+      other.getByLabel("사용자 지정 카테고리", { exact: true }),
+    ).toHaveValue("농장 꾸미기");
+    await other.getByRole("tab", { name: "사용법", exact: true }).click();
+    await expect(other.getByLabel("기억할 사용법")).toHaveValue(
+      "상자는 B로 열기",
+    );
+    await other
+      .locator("input[type=file]")
+      .nth(2)
+      .setInputFiles({
+        name: "bad.json",
+        mimeType: "application/json",
+        buffer: Buffer.from('{"format":"another-app"}'),
+      });
+    await expect(other.getByRole("status")).toContainText(
+      "저장파일 내용이 올바르지 않아요",
+    );
+    await expect(other.getByLabel("기억할 사용법")).toHaveValue(
+      "상자는 B로 열기",
+    );
+    // A failed write must roll back all imported records, including the first one.
+    const changed = JSON.parse(JSON.stringify(file));
+    changed.notes[0].value.memo = "덮어쓴 메모";
+    await other
+      .locator("input[type=file]")
+      .nth(2)
+      .setInputFiles({
+        name: "changed.modgarden.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(changed)),
+      });
+    const retryDialog = other.getByRole("dialog", {
+      name: "저장파일 불러오기",
+    });
+    await expect(retryDialog).toContainText("이미 기록이 있는 모드 2개");
+    await other.evaluate(() => {
+      const original = IDBObjectStore.prototype.put;
+      (window as any).restorePut = () => {
+        IDBObjectStore.prototype.put = original;
+      };
+      let writes = 0;
+      IDBObjectStore.prototype.put = function (value, key) {
+        if (this.name === "metadata" && ++writes === 2)
+          throw new DOMException("Simulated quota error", "QuotaExceededError");
+        return original.call(this, value, key!);
+      };
+    });
+    await retryDialog
+      .getByRole("button", { name: "불러오기", exact: true })
+      .click();
+    await expect(other.locator('[role="status"]')).toContainText(
+      "기존 기록은 그대로예요",
+    );
+    await other.evaluate(() => (window as any).restorePut());
+    await retryDialog
+      .getByRole("button", { name: "취소", exact: true })
+      .click();
+    const storedMemo = await other.evaluate(
+      async () =>
+        new Promise((resolve) => {
+          const request = indexedDB.open("stardew-mod-library", 2);
+          request.onsuccess = () => {
+            const db = request.result;
+            const tx = db.transaction("metadata");
+            const read = tx.objectStore("metadata").get("내 PC:demo.mod");
+            tx.oncomplete = () => {
+              db.close();
+              resolve(read.result.memo);
+            };
+          };
+        }),
+    );
+    expect(storedMemo).toBe("나의 농장 메모");
+    await other.reload();
+    await expect(other.locator(".mod-card")).toHaveCount(1);
+    await expect(
+      other.locator(".notice").filter({ hasText: "저장한 모드 목록이에요" }),
+    ).toBeVisible();
+  } finally {
+    await otherContext.close();
+  }
 });

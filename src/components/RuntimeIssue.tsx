@@ -16,7 +16,10 @@ export function RuntimeIssue({
   const r = issue.runtime!;
   return (
     <article className="panel runtime-issue">
-      <small>게임 중 오류 › 모드 설정</small>
+      <span className="issue-priority" data-priority="확인 필요">
+        확인 필요
+      </span>
+      <small>모드 설정</small>
       <h3>{issue.title}</h3>
       <p>{issue.detail}</p>
       <p>
@@ -38,8 +41,8 @@ export function RuntimeIssue({
         </p>
       ) : (
         <p>
-          문제가 생긴 항목을 건너뛰고 다른 설정을 사용해 보세요. 로그 원문에서
-          관련 모드를 확인해 주세요.
+          문제가 생긴 항목을 건너뛰고 다른 설정을 사용해 보세요. 최근 바꾼
+          모드의 설정과 업데이트를 확인해 주세요.
         </p>
       )}
       <div className="toolbar">

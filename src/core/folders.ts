@@ -11,13 +11,20 @@ export interface FileEntry {
   path: string;
   file: File;
 }
+export interface ModLoadProgress {
+  stage: "mods" | "images";
+  completed: number;
+  total: number;
+}
 const aborted = (signal: AbortSignal) => {
   if (signal.aborted) throw new DOMException("연결 해제됨", "AbortError");
 };
 export async function indexFiles(
   entries: FileEntry[],
   signal: AbortSignal,
+  onProgress?: (progress: ModLoadProgress) => void,
 ): Promise<FolderIndex> {
+  aborted(signal);
   const result: FolderIndex = {
     mods: [],
     errors: [],
@@ -29,6 +36,9 @@ export async function indexFiles(
     (e) => e.path.split("/").at(-1)?.toLowerCase() === "manifest.json",
   );
   const roots = manifests.map((e) => e.path.slice(0, -"manifest.json".length));
+  let completed = 0;
+  onProgress?.({ stage: "mods", completed, total: manifests.length });
+  await new Promise((resolve) => setTimeout(resolve, 0));
   for (const entry of manifests) {
     aborted(signal);
     const root = entry.path.slice(0, -"manifest.json".length);
@@ -148,6 +158,7 @@ export async function indexFiles(
       );
       result.mods.push(m);
     } catch (e) {
+      aborted(signal);
       result.errors.push(
         entry.path +
           ": " +
@@ -156,7 +167,28 @@ export async function indexFiles(
             : "파일을 읽지 못했어요. 원본 모드 폴더를 다시 연결해 주세요."),
       );
     }
+    aborted(signal);
+    onProgress?.({
+      stage: "mods",
+      completed: ++completed,
+      total: manifests.length,
+    });
     await new Promise((r) => setTimeout(r, 0));
+  }
+  aborted(signal);
+  onProgress?.({ stage: "images", completed: 0, total: result.mods.length });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  for (let i = 0; i < result.mods.length; i++) {
+    aborted(signal);
+    const mod = result.mods[i];
+    mod.preview = mod.assets.find((asset) => asset.kind === "image");
+    onProgress?.({
+      stage: "images",
+      completed: i + 1,
+      total: result.mods.length,
+    });
+    if ((i + 1) % 10 === 0)
+      await new Promise((resolve) => setTimeout(resolve, 0));
   }
   aborted(signal);
   return result;
@@ -165,14 +197,25 @@ export async function walkDirectory(
   handle: any,
   signal: AbortSignal,
   prefix = "",
+  onProgress?: (files: number) => void,
 ): Promise<FileEntry[]> {
   const out: FileEntry[] = [];
-  for await (const child of handle.values()) {
-    aborted(signal);
-    const path = prefix + child.name;
-    if (child.kind === "directory")
-      out.push(...(await walkDirectory(child, signal, path + "/")));
-    else out.push({ path, file: await child.getFile() });
+  aborted(signal);
+  onProgress?.(0);
+  async function visit(directory: any, parent: string) {
+    for await (const child of directory.values()) {
+      aborted(signal);
+      const path = parent + child.name;
+      if (child.kind === "directory") await visit(child, path + "/");
+      else {
+        const file = await child.getFile();
+        aborted(signal);
+        out.push({ path, file });
+        onProgress?.(out.length);
+      }
+    }
   }
+  await visit(handle, prefix);
+  aborted(signal);
   return out;
 }

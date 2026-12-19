@@ -1,6 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import { File as NodeFile } from "node:buffer";
+import {
+  createSaveFile,
+  parseSaveFile,
+  snapshot,
+  restoreList,
+} from "../src/core/saveFile";
+import { explainIssue } from "../src/core/issueAdvice";
+import type { Issue } from "../src/core/model";
 import { parseLog } from "../src/core/parser";
 import {
   impact,
@@ -8,7 +16,7 @@ import {
   mergeDependencies,
   groupFor,
 } from "../src/core/dependencies";
-import { indexFiles } from "../src/core/folders";
+import { indexFiles, walkDirectory } from "../src/core/folders";
 import { matches } from "../src/core/search";
 import { safeUrl } from "../src/core/storage";
 const spec = readFileSync("plan/Stardew-Mod-Library-Spec.md", "utf8");
@@ -115,6 +123,69 @@ const file = (path: string, text: string) => ({
   file: new NodeFile([text], path.split("/").at(-1)!) as unknown as File,
 });
 describe("폴더 색인", () => {
+  it("읽지 못한 모드를 포함해 실제 처리한 수를 보고한다", async () => {
+    const updates: { stage: string; completed: number; total: number }[] = [];
+    const result = await indexFiles(
+      [
+        file("good/manifest.json", '{"UniqueID":"good"}'),
+        file("bad/manifest.json", "{broken"),
+      ],
+      new AbortController().signal,
+      (progress) => updates.push(progress),
+    );
+    expect(updates).toEqual([
+      { stage: "mods", completed: 0, total: 2 },
+      { stage: "mods", completed: 1, total: 2 },
+      { stage: "mods", completed: 2, total: 2 },
+      { stage: "images", completed: 0, total: 1 },
+      { stage: "images", completed: 1, total: 1 },
+    ]);
+    expect(result.mods).toHaveLength(1);
+    expect(result.errors).toHaveLength(1);
+  });
+  it("중첩 폴더의 파일 수를 누적하고 취소하면 탐색을 멈춘다", async () => {
+    const directory = {
+      async *values() {
+        yield {
+          kind: "directory",
+          name: "nested",
+          async *values() {
+            yield {
+              kind: "file",
+              name: "one.txt",
+              getFile: async () => file("one.txt", "one").file,
+            };
+            yield {
+              kind: "file",
+              name: "two.txt",
+              getFile: async () => file("two.txt", "two").file,
+            };
+          },
+        };
+      },
+    };
+    const counts: number[] = [];
+    const entries = await walkDirectory(
+      directory,
+      new AbortController().signal,
+      "Mods/",
+      (count) => counts.push(count),
+    );
+    expect(counts).toEqual([0, 1, 2]);
+    expect(entries.map((entry) => entry.path)).toEqual([
+      "Mods/nested/one.txt",
+      "Mods/nested/two.txt",
+    ]);
+    const controller = new AbortController();
+    const cancelled: number[] = [];
+    await expect(
+      walkDirectory(directory, controller.signal, "", (count) => {
+        cancelled.push(count);
+        if (count === 1) controller.abort();
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(cancelled).toEqual([0, 1]);
+  });
   it("JSON 주석과 후행 쉼표, 중첩 모드 경계, 선택 의존성을 읽는다", async () => {
     const entries = [
       file(
@@ -132,6 +203,7 @@ describe("폴더 색인", () => {
     expect(f.mods[0].assets).toHaveLength(1);
     expect(f.mods[0].dependencies[1].kind).toBe("선택");
     expect(f.mods[0].assets[0].path).toBe("assets/a.png");
+    expect(f.mods[0].preview).toBe(f.mods[0].assets[0]);
   });
   it("Include 참조와 AT 피뢰침 변형을 읽고 디코딩하지 않는다", async () => {
     const f = await indexFiles(
@@ -168,4 +240,222 @@ describe("폴더 색인", () => {
 it("사용자 URL에서 스크립트를 허용하지 않는다", () => {
   expect(safeUrl("javascript:alert(1)")).toBeNull();
   expect(safeUrl("https://example.com")).toBe("https://example.com/");
+});
+
+describe("오류 해석과 중요도", () => {
+  const issue = (
+    detail: string,
+    severity: Issue["severity"] = "게임 중 오류",
+    source = "Example",
+  ): Issue => ({
+    id: "test",
+    title: source + " 오류",
+    detail,
+    severity,
+    source,
+    lines: [1],
+    affected: [],
+  });
+  it.each([
+    [
+      "you have multiple copies of the mod installed",
+      "실행 실패",
+      "SMAPI",
+      "duplicate-install",
+      "해결 필요",
+    ],
+    [
+      "it's no longer compatible",
+      "실행 실패",
+      "SMAPI",
+      "incompatible-version",
+      "해결 필요",
+    ],
+    [
+      "needs the 'Core' mod, which couldn't be loaded",
+      "실행 실패",
+      "SMAPI",
+      "dependency-failed",
+      "해결 필요",
+    ],
+    [
+      "Could not apply patch example",
+      "게임 중 오류",
+      "Content Patcher",
+      "patch-failed",
+      "확인 필요",
+    ],
+    [
+      "Failed to read config.json: invalid value",
+      "게임 중 오류",
+      "Example",
+      "invalid-config",
+      "확인 필요",
+    ],
+    [
+      "JsonReaderException: Unexpected token",
+      "게임 중 오류",
+      "Example",
+      "invalid-json",
+      "확인 필요",
+    ],
+    [
+      "FileNotFoundException: missing.png",
+      "게임 중 오류",
+      "Example",
+      "missing-file",
+      "확인 필요",
+    ],
+    [
+      "Some files are modified or corrupted",
+      "주의",
+      "SMAPI",
+      "original-files",
+      "참고사항",
+    ],
+    [
+      "These mods change the save serializer",
+      "주의",
+      "SMAPI",
+      "save-format",
+      "참고사항",
+    ],
+    [
+      "WARNING: Mismatched UI Mode Push/Pop counts. Correcting.",
+      "주의",
+      "game",
+      "automatic-correction",
+      "자동해결",
+    ],
+  ])("%s", (text, severity, source, rule, priority) => {
+    const input = issue(text, severity as Issue["severity"], source);
+    const original = JSON.stringify(input);
+    expect(explainIssue(input)).toMatchObject({ rule, priority });
+    expect(explainIssue(input).action).not.toBe("");
+    expect(JSON.stringify(input)).toBe(original);
+  });
+  it("저장 실패를 해결 필요로 분류한다", () => {
+    expect(explainIssue(issue("Error while saving the game"))).toMatchObject({
+      rule: "save-failed",
+      priority: "해결 필요",
+    });
+  });
+  it("알 수 없는 오류를 자동해결이나 단순 참고로 낮추지 않는다", () => {
+    expect(
+      explainIssue(issue("Unknown error after fixed map lookup")),
+    ).toMatchObject({ rule: "unknown", priority: "확인 필요" });
+    expect(
+      explainIssue(issue("Failed to read config.json", "실행 실패")),
+    ).toMatchObject({ priority: "해결 필요" });
+    expect(
+      explainIssue(issue("save serializer failed", "게임 중 오류")),
+    ).not.toMatchObject({ priority: "참고사항" });
+  });
+  it("각 경고를 분리해 중요도가 다른 내용을 섞지 않는다", () => {
+    const s = parseLog(
+      "[10:00:00 WARN SMAPI] Some files are modified or corrupted\n[10:00:01 WARN SMAPI] another warning",
+    );
+    expect(s.issues).toHaveLength(2);
+    expect(s.issues.map((i) => explainIssue(i).priority)).toEqual([
+      "참고사항",
+      "확인 필요",
+    ]);
+  });
+});
+
+it("Json Assets 팩을 JA로 분류한다", async () => {
+  const s = parseLog(
+    "[10:00:00 INFO SMAPI] Loaded 1 content packs:\n[10:00:00 INFO SMAPI] (JA) Example 1.0 by Author | for Json Assets | Items",
+  );
+  expect(s.mods[0].framework).toBe("JA");
+  const f = await indexFiles(
+    [
+      file(
+        "JA/manifest.json",
+        JSON.stringify({
+          UniqueID: "example.ja",
+          ContentPackFor: { UniqueID: "spacechase0.JsonAssets" },
+        }),
+      ),
+    ],
+    new AbortController().signal,
+  );
+  expect(f.mods[0].framework).toBe("JA");
+});
+
+describe("Mod Garden 저장파일", () => {
+  const notes = [
+    {
+      modId: "Demo.Mod",
+      value: {
+        favorite: true,
+        memo: "메모",
+        usageMemo: "단축키 B",
+        sourceUrl: "https://example.com/mod",
+        coverRelativePath: "assets/cover.png",
+        customCategory: "농장 꾸미기",
+      },
+    },
+  ];
+  it("요청한 기록과 마지막 목록을 보존하고 원본·절대 경로는 제외한다", () => {
+    const session = parseLog(sample);
+    session.mods[0].path = "/private/user/Mods/Example";
+    const save = createSaveFile(notes, snapshot(session));
+    const parsed = parseSaveFile(JSON.stringify(save));
+    expect(parsed.notes[0].value).toMatchObject(notes[0].value);
+    expect(parsed.lastViewed?.mods).toHaveLength(session.mods.length);
+    expect(JSON.stringify(save)).not.toContain("/private/user");
+    expect(JSON.stringify(save)).not.toContain('"raw"');
+    const restored = restoreList(parsed.lastViewed!);
+    expect(restored.snapshot).toBe(true);
+    expect(restored.raw).toBe("");
+    expect(restored.issues).toEqual([]);
+    expect(restored.mods[0].path).toBeUndefined();
+  });
+  it("다른 파일·미지원 버전·위험 URL·상대 경로 이탈·중복 기록을 거부한다", () => {
+    const save = createSaveFile(notes, null);
+    for (const data of [
+      {},
+      { ...save, version: 2 },
+      {
+        ...save,
+        notes: [
+          {
+            ...notes[0],
+            value: { ...notes[0].value, sourceUrl: "javascript:alert(1)" },
+          },
+        ],
+      },
+      {
+        ...save,
+        notes: [
+          {
+            ...notes[0],
+            value: { ...notes[0].value, coverRelativePath: "../secret.png" },
+          },
+        ],
+      },
+      { ...save, notes: [notes[0], { ...notes[0], modId: "demo.mod" }] },
+      {
+        ...save,
+        notes: [{ ...notes[0], value: { ...notes[0].value, favorite: "yes" } }],
+      },
+    ])
+      expect(() => parseSaveFile(JSON.stringify(data))).toThrow();
+    expect(() => parseSaveFile("broken")).toThrow();
+  });
+  it("추가 필드를 가져오지 않고 기존 형식의 빈 선택 항목을 허용한다", () => {
+    const save = createSaveFile(notes, null);
+    const parsed = parseSaveFile(
+      JSON.stringify({
+        ...save,
+        notes: [
+          { modId: "Demo.Mod", value: { memo: "이전 기록", raw: "private" } },
+        ],
+      }),
+    );
+    expect(parsed.notes[0].value.memo).toBe("이전 기록");
+    expect(parsed.notes[0].value.customCategory).toBe("");
+    expect(JSON.stringify(parsed)).not.toContain("private");
+  });
 });

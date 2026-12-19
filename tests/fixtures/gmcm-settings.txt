@@ -1,0 +1,175 @@
+[19:27:08 TRACE SMAPI]    (AT) 4가지 크림색 제작 기계 (1.6 Only) (from Mods\[AT] Wally32's Cream Craftables, ID: Wally32.CreamCraftables.AT) [content pack]...
+[19:27:08 INFO  SMAPI]    Alternative Textures 8.1.1 by PeacefulEnd | Framework which allows the usage of different textures for placeable items in Stardew Valley.
+[19:27:08 INFO  SMAPI]    Generic Mod Config Menu 1.16.0 by kittycatcasey | Adds an in-game UI to edit other mods' config options (for mods which support it).
+[19:27:08 INFO  SMAPI]    (AT) 4가지 크림색 제작 기계 (1.6 Only) 1.0.1 by 추억살이 | for Alternative Textures | 4가지 크림색 제작 기계
+[19:27:08 INFO  SMAPI]    (CP) Cream Lightning Rod 1.0.0 by 추억살이 (Wally32) / personal edit | for Content Patcher | Lightning rod only from Cream Colors Craftables 2.4.1.
+[19:27:15 DEBUG Alternative Textures] Loading textures from pack: (AT) 4가지 크림색 제작 기계 (1.6 Only) 1.0.1 by 추억살이
+[19:27:15 TRACE Alternative Textures] [(AT) 4가지 크림색 제작 기계 (1.6 Only)] finished loading in 0.25 seconds
+[19:30:45 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mini-Obelisk_Spring' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:30:45 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.
+[19:30:45 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mini-Obelisk_Spring' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:30:45 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.
+[19:30:45 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mini-Obelisk_Spring' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:30:45 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.
+[19:30:45 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mini-Obelisk_Spring' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:30:45 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.
+[19:30:45 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mini-Obelisk_Spring' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:30:45 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.
+[19:30:45 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mini-Obelisk_Spring' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:30:45 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.
+[19:31:52 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mailbox_Winter' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:31:52 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.
+[19:31:52 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mailbox_Winter' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:31:52 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.
+[19:31:52 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mailbox_Winter' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:31:52 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.
+[19:31:52 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mailbox_Winter' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:31:52 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.
+[19:31:52 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mailbox_Winter' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:31:52 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.
+[19:31:52 ERROR game] An error occurred in the base update loop: System.Collections.Generic.KeyNotFoundException: The given key 'Wally32.CreamCraftables.AT.Building_Mailbox_Winter' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key)
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu..ctor(ModConfig config, Int32 scrollSpeed, String page, Action`1 openPage, Action returnToList) in source.cs:line 182
+   at GenericModConfigMenu.Mod.OpenModMenuNew(IManifest mod, String page, Nullable`1 listScrollRow) in source.cs:line 215
+   at SpaceShared.UI.Table.Update(Boolean isOffScreen) in source.cs:line 110
+   at SpaceShared.UI.Container.Update(Boolean isOffScreen) in source.cs:line 83
+   at SpaceShared.UI.RootElement.Update(Boolean isOffScreen) in source.cs:line 29
+   at GenericModConfigMenu.Framework.SpecificModConfigMenu.update(GameTime time) in source.cs:line 498
+   at StardewValley.Menus.TitleMenu.update(GameTime time) in source.cs:line 2008
+   at StardewValley.Game1.updateActiveMenu(GameTime gameTime) in source.cs:line 5079
+   at StardewValley.Game1._update(GameTime gameTime) in source.cs:line 4376
+   at StardewValley.Game1.Update(GameTime gameTime) in source.cs:line 3454
+   at StardewModdingAPI.Framework.SCore.OnPlayerInstanceUpdating(SGame instance, GameTime gameTime, Action runUpdate) in source.cs:line 1147
+[19:31:52 WARN  game] WARNING: Mismatched UI Mode Push/Pop counts. Correcting.

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+reference/
+.env*
+!.env.example
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+*.tsbuildinfo
+playwright-report/
+test-results/
+coverage/
+release/

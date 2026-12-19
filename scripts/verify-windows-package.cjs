@@ -28,7 +28,8 @@ const { chromium } = require('@playwright/test');
     await page.reload();
     await page.getByRole('heading', { name: '스타듀 모드 라이브러리' }).waitFor();
     await page.locator('input[type=file]').first().setInputFiles('reference/SMAPI-latest.txt');
-    await page.getByRole('button', { name: '일반 모드 46', exact: true }).waitFor();
+    await page.locator('.mod-card').first().waitFor();
+    assert.equal(await page.locator('.heading-count').innerText(), '161');
     assert.deepEqual(errors, []);
     console.log('PASS: packaged static server, asset boundaries, offline app launch, log parsing');
   } finally {

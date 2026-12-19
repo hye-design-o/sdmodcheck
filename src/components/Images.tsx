@@ -1,3 +1,5 @@
+import { AssetThumb } from "./AssetThumb";
+import { Icon } from "./Icon";
 import { imageHint } from "../core/copy";
 import { useEffect, useRef, useState } from "react";
 import { type LocalAsset, type FolderMod } from "../core/model";
@@ -56,11 +58,19 @@ export function Images({
   mod,
   onCover,
   cover,
+  compact = false,
 }: {
   mod: FolderMod;
   onCover?: (path: string) => void;
   cover?: string;
+  compact?: boolean;
 }) {
+  const [activePath, setActivePath] = useState(cover);
+  const imageAssets = mod.assets.filter((a) => a.kind === "image");
+  const active =
+    imageAssets.find((a) => a.path === activePath) ??
+    imageAssets.find((a) => a.path === cover) ??
+    imageAssets[0];
   const [opened, setOpened] = useState<LocalAsset>(),
     [zoom, setZoom] = useState(2),
     [bg, setBg] = useState("check"),
@@ -81,37 +91,65 @@ export function Images({
     trigger.current?.focus();
   };
   return (
-    <>
-      <p>
-        {mod.assets.length}개 파일 · {mod.root}
-      </p>
+    <div className={compact ? "compact-images" : "full-images"}>
+      {!compact && (
+        <p>
+          {mod.assets.length}개 파일 · {mod.root}
+        </p>
+      )}
       {!mod.assets.length && <p>이 폴더에는 볼 수 있는 이미지가 없어요.</p>}
       <div className="image-grid">
-        {mod.assets.slice(0, limit).map((a) => (
-          <article className="image-card" key={a.path}>
-            <strong>{mod.name}</strong>
-            {a.kind === "xnb" ? (
-              <p>XNB 파일은 미리 볼 수 없어요.</p>
-            ) : (
-              <Preview
-                asset={a}
-                onOpen={() => {
-                  trigger.current = document.activeElement as HTMLElement;
-                  setOpened(a);
-                }}
-              />
-            )}
-            <code>{a.path}</code>
-            <small>{imageHint(a.hint)}</small>
-            {onCover && a.kind === "image" && (
-              <button onClick={() => onCover(a.path)}>
-                {cover === a.path ? "대표 이미지" : "대표 이미지 지정"}
-              </button>
-            )}
-          </article>
-        ))}
+        {(compact ? (active ? [active] : []) : mod.assets.slice(0, limit)).map(
+          (a) => (
+            <article className="image-card" key={a.path}>
+              {!compact && <strong>{mod.name}</strong>}
+              {a.kind === "xnb" ? (
+                <p>XNB 파일은 미리 볼 수 없어요.</p>
+              ) : (
+                <Preview
+                  asset={a}
+                  onOpen={() => {
+                    trigger.current = document.activeElement as HTMLElement;
+                    setOpened(a);
+                  }}
+                />
+              )}
+              {!compact && (
+                <>
+                  <code>{a.path}</code>
+                  <small>{imageHint(a.hint)}</small>
+                </>
+              )}
+              {onCover && a.kind === "image" && (
+                <button onClick={() => onCover(a.path)}>
+                  {cover === a.path ? "대표 이미지" : "대표 이미지 지정"}
+                </button>
+              )}
+            </article>
+          ),
+        )}
       </div>
-      {limit < mod.assets.length && (
+      {compact && imageAssets.length > 1 && (
+        <div className="image-thumbnails">
+          {imageAssets.slice(0, 12).map((a) => (
+            <button
+              key={a.path}
+              aria-label={a.path + " 이미지 선택"}
+              aria-pressed={active?.path === a.path}
+              onClick={() => setActivePath(a.path)}
+            >
+              <AssetThumb asset={a} alt="" />
+            </button>
+          ))}
+        </div>
+      )}
+      {compact && (
+        <details className="all-images">
+          <summary>모든 이미지 · {mod.assets.length}개</summary>
+          <Images mod={mod} onCover={onCover} cover={cover} />
+        </details>
+      )}
+      {!compact && limit < mod.assets.length && (
         <button onClick={() => setLimit((n) => n + 36)}>이미지 더 보기</button>
       )}
       <dialog
@@ -149,7 +187,7 @@ export function Images({
           {url && <ZoomImage url={url} zoom={zoom} />}
         </div>
       </dialog>
-    </>
+    </div>
   );
 }
 function ZoomImage({ url, zoom }: { url: string; zoom: number }) {

@@ -61,6 +61,21 @@ test("로그 검색·직접/연쇄 진단·불량 로그 복구·오프라인", 
   await expect(
     page.getByRole("heading", { name: "스타듀 모드 라이브러리" }),
   ).toBeVisible();
+  const fonts = await page.evaluate(async () => {
+    const weights = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+    const loaded = await Promise.all(
+      weights.map((weight) =>
+        document.fonts.load(`${weight} 16px Paperozi`, "내 모드 ABC"),
+      ),
+    );
+    return loaded.map((faces) => faces.map((face) => face.status));
+  });
+  expect(fonts).toEqual(Array.from({ length: 9 }, () => ["loaded"]));
+  await expect(page.locator("h1")).toHaveCSS("font-family", /Paperozi/);
+  await expect(page.locator(".side-nav button").first()).toHaveCSS(
+    "font-weight",
+    "700",
+  );
   await upload(page);
   expect(sent).toEqual([]);
 });
@@ -88,6 +103,7 @@ test("실제 폴더·중복 없는 연결·이미지 확대·메모 복원·연�
     .click();
   await expect(page.getByLabel("모드 상세", { exact: true })).toBeVisible();
   await expect(page.locator(".detail img")).toBeVisible();
+  await page.getByRole("tab", { name: "메모", exact: true }).click();
   await page
     .getByRole("textbox", { name: "메모", exact: true })
     .fill("테스트 메모: 가구");
@@ -98,13 +114,14 @@ test("실제 폴더·중복 없는 연결·이미지 확대·메모 복원·연�
     .getByRole("button", { name: "대표 이미지 지정", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("저장했어요");
-  await page.locator(".detail .image-button").click();
+  await page.locator(".detail .image-button").first().click();
   await expect(page.locator("dialog[open]")).toBeVisible();
   await page.getByRole("button", { name: "4배", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.getByRole("button", { name: "연결 해제", exact: true }).click();
   await expect(page.locator(".detail img")).toHaveCount(0);
+  await page.getByRole("tab", { name: "메모", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "메모", exact: true }),
   ).toHaveValue("테스트 메모: 가구");
@@ -117,6 +134,7 @@ test("실제 폴더·중복 없는 연결·이미지 확대·메모 복원·연�
       exact: true,
     })
     .click();
+  await page.getByRole("tab", { name: "메모", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "메모", exact: true }),
   ).toHaveValue("테스트 메모: 가구");
@@ -214,7 +232,7 @@ test("사용법 탭: 설명서·한국어 설정·단축키·원본·내 사용�
     await page.getByLabel("기억할 사용법").fill("내 팁: 상자 정리는 B");
     await page.getByRole("button", { name: "사용법 저장 · 변경 있음" }).click();
     await expect(page.getByRole("status")).toContainText("저장했어요");
-    await page.getByRole("tab", { name: "개요", exact: true }).click();
+    await page.getByRole("tab", { name: "메모", exact: true }).click();
     await page
       .getByRole("textbox", { name: "메모", exact: true })
       .fill("기존 메모 유지");
@@ -231,6 +249,7 @@ test("사용법 탭: 설명서·한국어 설정·단축키·원본·내 사용�
     await page.reload();
     await upload(page, raw);
     await page.getByRole("button", { name: "Usage Demo", exact: true }).click();
+    await page.getByRole("tab", { name: "메모", exact: true }).click();
     await expect(
       page.getByRole("textbox", { name: "메모", exact: true }),
     ).toHaveValue("기존 메모 유지");
@@ -291,7 +310,7 @@ test("QA 설정 오류: 단일 카드·항목별 횟수·원문 접기·관련 A
     page
       .getByRole("complementary", { name: "모드 상세" })
       .getByRole("heading", { level: 2 }),
-  ).toHaveText("(AT) 4가지 크림색 제작 기계 (1.6 Only)");
+  ).toHaveText("4가지 크림색 제작 기계 (1.6 Only)");
   await expect(
     page.getByRole("complementary", { name: "모드 상세" }),
   ).toContainText("정상 로드");
@@ -304,4 +323,67 @@ test("QA 설정 오류: 단일 카드·항목별 횟수·원문 접기·관련 A
     path: "test-results/qa-settings.png",
     fullPage: true,
   });
+});
+
+test("Mod Garden: 카드·목록·즐겨찾기·검색 단축키·반응형 상세", async ({
+  page,
+}) => {
+  test.skip(
+    !existsSync("reference/SMAPI-latest.txt"),
+    "개인 레퍼런스가 있는 환경에서 실행",
+  );
+  await page.setViewportSize({ width: 1540, height: 1000 });
+  await page.goto("/");
+  await upload(page, readFileSync("reference/SMAPI-latest.txt", "utf8"));
+  await expect(page.locator(".mod-grid")).toBeVisible();
+  expect(await page.locator("img").count()).toBe(0);
+  await page.locator("input[type=file]").nth(1).setInputFiles("reference");
+  await expect(page.getByRole("status")).toContainText(
+    "모드 폴더 6개를 연결했어요.",
+  );
+  await page.keyboard.press("Control+k");
+  await expect(page.getByLabel("통합 검색")).toBeFocused();
+  await page.getByLabel("통합 검색").fill("OB7.FurniCatalogue");
+  await page
+    .getByRole("button", {
+      name: "(CP) Orangeblossom's Furniture Catalogue",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("button", { name: "즐겨찾기 추가", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "즐겨찾기 해제", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "목록 보기", exact: true }).click();
+  await expect(page.locator(".mod-list")).toBeVisible();
+  await page.getByRole("button", { name: "카드 보기", exact: true }).click();
+  await page.getByRole("button", { name: "검색 지우기", exact: true }).click();
+  await page.getByRole("button", { name: "즐겨찾기", exact: true }).click();
+  await expect(page.locator(".mod-card")).toHaveCount(1);
+  await page.getByRole("button", { name: "모드 목록", exact: true }).click();
+  await page.getByRole("tab", { name: "정보", exact: true }).click();
+  await page.screenshot({
+    path: "test-results/mod-garden-desktop.png",
+    fullPage: false,
+  });
+  await page.setViewportSize({ width: 1000, height: 850 });
+  await expect(page.locator(".detail-backdrop")).toBeVisible();
+  await page.getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(page.locator(".detail")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: "test-results/mod-garden-mobile.png",
+    fullPage: false,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.reload();
+  await upload(page, readFileSync("reference/SMAPI-latest.txt", "utf8"));
+  await page.getByRole("button", { name: "즐겨찾기", exact: true }).click();
+  await expect(page.locator(".mod-card")).toHaveCount(1);
 });

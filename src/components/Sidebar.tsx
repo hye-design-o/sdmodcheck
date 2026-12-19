@@ -1,0 +1,135 @@
+import type { Session, FolderIndex } from "../core/model";
+import { categories, type Category } from "../core/library";
+import { GardenMark, Icon, type IconName } from "./Icon";
+const nav = [
+  ["모드 목록", "내 모드", "folder"],
+  ["선행 모드", "선행 모드", "link"],
+  ["오류 및 경고", "문제 확인", "alert"],
+  ["리텍 기록", "리텍 기록", "history"],
+  ["이미지 갤러리", "이미지 모아보기", "image"],
+] as const;
+const icons: Record<Category, IconName> = {
+  건물: "home",
+  가구: "furniture",
+  "제작 기계": "machine",
+  캐릭터: "person",
+  "의상 · 헤어": "shirt",
+  기타: "sprout",
+};
+export function Sidebar({
+  session,
+  folder,
+  tab,
+  onTab,
+  category,
+  onCategory,
+  favoritesOnly,
+  onFavorites,
+  connecting,
+  onConnect,
+  onDisconnect,
+  offlineReady,
+}: {
+  session?: Session;
+  folder?: FolderIndex;
+  tab: string;
+  onTab: (tab: string) => void;
+  category: Category | "";
+  onCategory: (category: Category | "") => void;
+  favoritesOnly: boolean;
+  onFavorites: () => void;
+  connecting: boolean;
+  onConnect: () => void;
+  onDisconnect: () => void;
+  offlineReady: boolean;
+}) {
+  return (
+    <aside className="sidebar" aria-label="탐색 메뉴">
+      <div className="brand">
+        <GardenMark />
+        <div>
+          Mod
+          <br />
+          Garden<small>스타듀 모드 라이브러리</small>
+        </div>
+      </div>
+      <nav className="side-nav" aria-label="라이브러리 탐색">
+        {nav.map(([key, title, icon], i) => (
+          <div className="nav-item" key={key}>
+            <button
+              disabled={!session}
+              aria-label={key}
+              aria-current={
+                tab === key && !favoritesOnly && !category ? "page" : undefined
+              }
+              onClick={() => onTab(key)}
+            >
+              <Icon name={icon} />
+              <span>{title}</span>
+              {key === "모드 목록" && session && (
+                <span className="nav-count">{session.mods.length}</span>
+              )}
+              {key === "오류 및 경고" && !!session?.issues.length && (
+                <span className="notification-dot" />
+              )}
+            </button>
+            {i === 0 && (
+              <button
+                disabled={!session}
+                aria-current={favoritesOnly ? "page" : undefined}
+                aria-label="즐겨찾기"
+                onClick={onFavorites}
+              >
+                <Icon name="star" />
+                <span>즐겨찾기</span>
+              </button>
+            )}
+          </div>
+        ))}
+      </nav>
+      <div className="category-nav">
+        <p className="nav-label">카테고리</p>
+        {categories.map((c) => (
+          <button
+            key={c}
+            disabled={!session}
+            aria-current={category === c ? "page" : undefined}
+            aria-label={c}
+            onClick={() => onCategory(category === c ? "" : c)}
+          >
+            <Icon name={icons[c]} />
+            <span>{c}</span>
+          </button>
+        ))}
+      </div>
+      <div className="sidebar-bottom">
+        <button
+          className="folder-connect"
+          disabled={!session || connecting}
+          onClick={onConnect}
+          aria-label={folder ? "Mods 폴더 다시 연결" : "Mods 폴더 연결"}
+        >
+          <Icon name="folder" />
+          <span>
+            <span className={"connection-dot " + (folder ? "connected" : "")} />
+            {connecting
+              ? "폴더 확인 중"
+              : folder
+                ? "Mods 폴더 연결됨"
+                : "Mods 폴더 연결"}
+          </span>
+        </button>
+        {folder && (
+          <div className="connection-actions">
+            <small>{folder.mods.length}개 폴더 연결</small>
+            <button onClick={onDisconnect}>연결 해제</button>
+          </div>
+        )}
+        <small className="sidebar-footnote">
+          <Icon name="sprout" size={14} />
+          {offlineReady ? "오프라인 사용 가능" : "나만의 모드 정원"}
+        </small>
+      </div>
+    </aside>
+  );
+}

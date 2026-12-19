@@ -67,6 +67,7 @@ export interface Metadata {
   sourceUrl: string;
   coverRelativePath: string;
   usageMemo?: string;
+  favorite?: boolean;
   updatedAt?: string;
 }
 export interface LocalAsset {

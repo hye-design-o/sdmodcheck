@@ -37,6 +37,13 @@ export interface Issue {
   affected: string[];
   missingId?: string;
   runtime?: RuntimeDiagnosis;
+  mapCorrection?: {
+    target?: string;
+    loader: string;
+    packs: string[];
+    tilesheets: { id: string; source: string }[];
+    count: number;
+  };
   source?: string;
   url?: string;
 }

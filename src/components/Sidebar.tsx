@@ -18,6 +18,7 @@ const icons: Record<Category, IconName> = {
 };
 export function Sidebar({
   session,
+  hasFarm,
   folder,
   tab,
   onTab,
@@ -32,6 +33,7 @@ export function Sidebar({
   customCategories,
 }: {
   session?: Session;
+  hasFarm: boolean;
   folder?: FolderIndex;
   tab: string;
   onTab: (tab: string) => void;
@@ -45,7 +47,7 @@ export function Sidebar({
   offlineReady: boolean;
   customCategories: string[];
 }) {
-  if (!session) return null;
+  if (!session && !hasFarm) return null;
   return (
     <aside className="sidebar" aria-label="탐색 메뉴">
       <div className="brand">
@@ -57,7 +59,8 @@ export function Sidebar({
         </div>
       </div>
       <nav className="side-nav" aria-label="라이브러리 탐색">
-        {nav.map(([key, title, icon], i) => (
+        {!session && <button onClick={() => onTab("모드 목록")} aria-current={tab === "모드 목록" ? "page" : undefined}><Icon name="folder" /><span>정보 연결</span></button>}
+        {session && nav.map(([key, title, icon], i) => (
           <div className="nav-item" key={key}>
             <button
               disabled={!session}
@@ -89,8 +92,13 @@ export function Sidebar({
             )}
           </div>
         ))}
+        {hasFarm && <button
+          aria-label="효율 계산기"
+          aria-current={tab === "효율 계산기" ? "page" : undefined}
+          onClick={() => onTab("효율 계산기")}
+        ><Icon name="sprout" /><span>효율 계산기</span></button>}
       </nav>
-      <div className="category-nav">
+      {session && <div className="category-nav">
         <p className="nav-label">카테고리</p>
         {[...new Set([...categories, ...customCategories])].map((c) => (
           <button
@@ -104,9 +112,9 @@ export function Sidebar({
             <span>{c}</span>
           </button>
         ))}
-      </div>
+      </div>}
       <div className="sidebar-bottom">
-        <button
+        {session && <button
           className="folder-connect"
           disabled={!session || connecting}
           onClick={onConnect}
@@ -121,7 +129,7 @@ export function Sidebar({
                 ? "Mods 폴더 연결됨"
                 : "Mods 폴더 연결"}
           </span>
-        </button>
+        </button>}
         {folder && (
           <div className="connection-actions">
             <small>{folder.mods.length}개 폴더 연결</small>

@@ -5,7 +5,7 @@ export const priorities = [
   "해결 필요",
   "확인 필요",
   "참고사항",
-  "자동해결",
+  "자동 보정 완료",
 ] as const;
 export type Priority = (typeof priorities)[number];
 export interface IssueAdvice {
@@ -26,6 +26,17 @@ export function explainIssue(issue: Issue): IssueAdvice {
     summary: string,
     action: string,
   ): IssueAdvice => ({ rule, priority, title, summary, action });
+  if (issue.mapCorrection) {
+    const correction = issue.mapCorrection;
+    return result(
+      "map-correction", "자동 보정 완료",
+      `${correction.packs.length ? correction.packs.join(", ") + " — " : ""}맵 자동 보정`,
+      correction.tilesheets.length
+        ? "맵에 필요한 타일시트가 빠져 있어 SMAPI가 보완했어요."
+        : "SMAPI가 맵을 자동으로 보정했어요. 이 로그에서는 대상 맵과 보정 내용을 확인할 수 없어요.",
+      "현재 조치할 필요가 없어요.",
+    );
+  }
   if (issue.missingId)
     return result(
       "missing-dependency",
@@ -103,7 +114,7 @@ export function explainIssue(issue: Issue): IssueAdvice {
   )
     return result(
       "automatic-correction",
-      "자동해결",
+      "자동 보정 완료",
       "화면·지도 자동 보정",
       "화면이나 지도에서 발견한 문제를 게임 또는 SMAPI가 자동으로 보정했어요.",
       "정상적으로 보인다면 별도로 할 일은 없어요. 같은 문제가 반복되면 관련 모드의 업데이트를 확인해 주세요.",

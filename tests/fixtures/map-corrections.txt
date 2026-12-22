@@ -1,0 +1,9 @@
+[10:00:00 INFO SMAPI] Loaded 1 content packs:
+[10:00:00 INFO SMAPI] Demo Farm 1.0 by Example | for Content Patcher | Farm map
+[10:00:01 WARN Content Patcher] SMAPI fixed maps loaded by this mod to prevent errors. See the log file for details.
+[10:00:01 TRACE SMAPI] Fixed broken map replacement: Content Patcher loaded 'Maps/Farm_Combat' without a required tilesheet (id: extra, source: Maps\spring_outdoorTileSheet_extra).
+[10:00:01 TRACE SMAPI] Fixed broken map replacement: Content Patcher loaded 'Maps/Farm_Combat' without a required tilesheet (id: v16_Outdoors2, source: Maps\spring_outdoorsTileSheet2).
+[10:00:01 TRACE SMAPI] Content Patcher loaded asset 'Maps/Farm_Combat' (for the 'Demo Farm' content pack).
+[10:00:02 TRACE SMAPI] Content Patcher loaded asset 'Maps/Farm_Combat' (for the 'Demo Farm' content pack).
+[10:00:02 TRACE SMAPI] Fixed broken map replacement: Content Patcher loaded 'Maps/Farm_Combat' without a required tilesheet (id: extra, source: Maps\spring_outdoorTileSheet_extra).
+[10:00:02 WARN Content Patcher] SMAPI fixed maps loaded by this mod to prevent errors. See the log file for details.

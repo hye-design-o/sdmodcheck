@@ -554,7 +554,7 @@ test("첫 화면 중앙 버튼·기본 목록·JA·오류 해석과 중요도", 
     "해결 필요 1",
     "확인 필요 1",
     "참고사항 1",
-    "자동해결 1",
+    "자동 보정 완료 1",
   ]);
   await expect(
     page.getByRole("heading", { name: "같은 모드가 여러 번 설치됐어요" }),
@@ -807,15 +807,15 @@ test("저장 방식 경고를 한 카드로 안내하고 자동 보정을 분리
   await expect(card.getByText("현재 조치할 필요가 없어요.", { exact: true })).toBeVisible();
   await expect(card.getByText("이렇게 해보세요", { exact: true })).toHaveCount(0);
   await expect(page.locator(".issue-card")).toHaveCount(2);
-  await expect(page.locator(".issue-card").filter({ hasText: "자동해결" })).toHaveCount(1);
+  await expect(page.locator(".issue-card").filter({ hasText: "자동 보정 완료" })).toHaveCount(1);
   await card.getByText("로그 원문 보기 (13줄)", { exact: true }).click();
   await expect(card.locator("pre")).toContainText("2: [10:00:01 WARN  SMAPI]    Changed save serializer");
   await expect(card.locator("pre")).toContainText("15: [10:00:03 WARN  SMAPI]       - SpaceCore");
   await summary.click();
   await expect(card).toBeHidden();
-  const autoCard = page.locator(".issue-card").filter({ hasText: "자동해결" });
+  const autoCard = page.locator(".issue-card").filter({ hasText: "자동 보정 완료" });
   await expect(autoCard).toBeHidden();
-  await page.locator(".issue-group-collapsed > summary").filter({ hasText: "자동해결" }).click();
+  await page.locator(".issue-group-collapsed > summary").filter({ hasText: "자동 보정 완료" }).click();
   await expect(autoCard).toBeVisible();
 });
 
@@ -872,11 +872,17 @@ test("첫 화면 연결 버튼·세이브 갱신·잘못된 세이브 보존·�
   await page.getByRole("button", { name: "Mods 폴더 연결", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "탐색 메뉴" })).toBeVisible();
   await expect(page.locator(".mod-card")).toContainText("테스트 모드");
+  await page.getByRole("button", { name: "효율 계산기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "효율 계산기", exact: true })).toBeVisible();
+  await expect(page.getByRole("main", { name: "효율 계산기 안내" })).toContainText("계산 준비 중");
+  await page.screenshot({ path: "test-results/calculator-menu.png", fullPage: true });
+  await expect(page.locator(".mod-card")).toHaveCount(0);
   await expect(page.locator(".farm-summary")).toContainText("2년 여름 9일");
   await page.getByRole("button", { name: "오류 및 경고", exact: true }).click();
   await expect(page.getByText("실행 오류는 SMAPI 로그를 불러오면 확인할 수 있어요.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "세이브 연결 해제" }).click();
   await expect(page.locator(".farm-summary")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "효율 계산기", exact: true })).toHaveCount(0);
 });
 
 test("보호 폴더 접근 실패 시 개별 세이브 파일 선택과 갱신", async ({ page }) => {
@@ -897,6 +903,10 @@ test("보호 폴더 접근 실패 시 개별 세이브 파일 선택과 갱신",
   await choose.click();
   await (await firstPicker).setFiles(save(5));
   await expect(page.locator(".farm-summary")).toContainText("1년 봄 5일");
+  await page.getByRole("button", { name: "효율 계산기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "효율 계산기", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "모드 목록", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "건물", exact: true })).toHaveCount(0);
   await expect(page.locator(".farm-summary")).toContainText("최신 세이브 파일을 다시 선택");
   const refreshPicker = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "농장 정보 갱신" }).click();
@@ -910,4 +920,25 @@ test("보호 폴더 접근 실패 시 개별 세이브 파일 선택과 갱신",
   await page.getByRole("button", { name: "Saves 폴더 다시 연결" }).click();
   await expect(choose).toBeVisible();
   await expect(page.locator(".farm-summary")).toContainText("1년 봄 6일");
+  await page.getByRole("button", { name: "세이브 연결 해제" }).click();
+  await expect(page.getByRole("button", { name: "효율 계산기", exact: true })).toHaveCount(0);
+  await expect(page.locator("main.empty")).toBeVisible();
+});
+
+test("맵 자동 보정: 실제 팩·대상 맵·타일시트와 근거 로그", async ({ page }) => {
+  await page.goto("/");
+  await upload(page, readFileSync("tests/fixtures/map-corrections.txt", "utf8"));
+  await page.getByRole("button", { name: "오류 및 경고", exact: true }).click();
+  await expect(page.locator(".issue-group-title")).toHaveText(["자동 보정 완료 1"]);
+  await page.locator(".issue-group-collapsed > summary").click();
+  const card = page.locator(".issue-card");
+  await expect(card).toHaveCount(1);
+  await expect(card.getByRole("heading", { name: "Demo Farm — 맵 자동 보정" })).toBeVisible();
+  await expect(card).toContainText("현재 조치할 필요가 없어요.");
+  await card.getByText("보정 내용 보기 (2개)", { exact: true }).click();
+  await expect(card).toContainText("Maps/Farm_Combat");
+  await expect(card).toContainText("v16_Outdoors2");
+  await card.getByText("로그 원문 보기 (7줄)", { exact: true }).click();
+  await expect(card.locator("pre")).toContainText("3: [10:00:01 WARN Content Patcher]");
+  await expect(card.locator("pre")).toContainText("9: [10:00:02 WARN Content Patcher]");
 });

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GardenMark, Icon } from "./Icon";
 import { readFarmSave, type FarmSaveSummary } from "../core/farmSave";
 
@@ -19,13 +19,14 @@ async function saveFiles(directory: SaveDirectory, depth = 0, prefix = ""): Prom
   }
   return entries;
 }
-export function Connections({ home, disabled, onLog, onMods, onImport, onDrop }: {
+export function Connections({ home, disabled, onLog, onMods, onImport, onDrop, onFarmConnection }: {
   home: boolean;
   disabled: boolean;
   onLog: () => void;
   onMods: () => void;
   onImport: () => void;
   onDrop: (file: File) => void;
+  onFarmConnection: (connected: boolean) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -38,6 +39,7 @@ export function Connections({ home, disabled, onLog, onMods, onImport, onDrop }:
   const [selected, setSelected] = useState("");
   const [message, setMessage] = useState("");
   const farm = farms.find((f) => f.key === selected) ?? farms[0];
+  useEffect(() => { onFarmConnection(!!farm); }, [!!farm, onFarmConnection]);
   async function connect(files?: File[], refresh = false, individual = false) {
     if (lock.current) return;
     lock.current = true;

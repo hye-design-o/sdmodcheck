@@ -1,3 +1,4 @@
+import { diagnoseMapCorrections } from "./mapCorrections";
 import { diagnoseRuntime } from "./runtime";
 import {
   type Session,
@@ -365,9 +366,10 @@ export function parseLog(raw: string, name = "SMAPI 로그"): Session {
     s.declaredMods !== s.parsedMods ||
     s.declaredPacks !== s.parsedPacks;
   diagnoseRuntime(s);
+  diagnoseMapCorrections(s);
   const warnings = new Map<string, Issue>();
   s.issues = s.issues.filter((issue) => {
-    if (issue.runtime || !["주의", "자동 보정"].includes(issue.severity)) return true;
+    if (issue.runtime || issue.mapCorrection?.target || !["주의", "자동 보정"].includes(issue.severity)) return true;
     const content = issue.detail.split("\n")
       .map((line) => line.trim())
       .filter((line) => line && !/^[-=─━_]{3,}$/.test(line))

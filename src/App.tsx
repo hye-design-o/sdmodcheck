@@ -49,6 +49,7 @@ const tabs = [
   "리텍 기록",
   "이미지 갤러리",
   "오류 및 경고",
+  "효율 계산기",
 ] as const;
 export default function App() {
   const [session, setSession] = useState<Session>(),
@@ -71,6 +72,10 @@ export default function App() {
   const [detailTab, setDetailTab] = useState<"개요" | "사용법" | "메모">(
     "개요",
   );
+  const [hasFarm, setHasFarm] = useState(false);
+  useEffect(() => {
+    if (!hasFarm && tab === "효율 계산기") setTab("모드 목록");
+  }, [hasFarm, tab]);
   const [category, setCategory] = useState<string>("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [workspaceReady, setWorkspaceReady] = useState(false);
@@ -663,9 +668,10 @@ export default function App() {
       ? local.framework
       : (selectedMod?.framework ?? "미확인");
   return (
-    <div className={"app " + (selected ? "has-detail " : "") + (!session ? "is-welcome" : "")}>
+    <div className={"app " + (selected ? "has-detail " : "") + (!session && !hasFarm ? "is-welcome" : "")}>
       <Sidebar
         session={session}
+        hasFarm={hasFarm}
         folder={folder}
         tab={tab}
         category={category}
@@ -678,6 +684,11 @@ export default function App() {
           ),
         ]}
         onTab={(t) => {
+          if (t === "효율 계산기") {
+            if (!leaveDraft()) return;
+            setSelected(undefined);
+            setDirty(false);
+          }
           setTab(t as typeof tab);
           setCategory("");
           setFavoritesOnly(false);
@@ -702,7 +713,9 @@ export default function App() {
           <div>
             <p className="eyebrow">나만의 모드 정원</p>
             <h1>
-              {!session
+              {tab === "효율 계산기"
+                ? "효율 계산기"
+                : !session
                 ? "스타듀 모드 라이브러리"
                 : favoritesOnly
                   ? "즐겨찾기"
@@ -854,7 +867,8 @@ export default function App() {
         )}
         {resolution && <p className="notice">새 로그 확인: {resolution}</p>}
         <Connections
-          home={!session}
+          home={!session && tab !== "효율 계산기"}
+          onFarmConnection={setHasFarm}
           disabled={!workspaceReady || busy || fileBusy || connecting}
           onLog={() => logInput.current?.click()}
           onMods={() => void connect()}
@@ -862,7 +876,16 @@ export default function App() {
           onDrop={(file) => void loadLog(file)}
         />
         {session?.folderOnly && <p className="notice">폴더에서 찾은 모드예요. 실행 상태와 오류는 SMAPI 로그를 불러오면 확인할 수 있어요.</p>}
-        {session && (
+        {tab === "효율 계산기" && hasFarm && (
+          <main className="calculator-panel panel" aria-label="효율 계산기 안내">
+            <h2>내 농장 기준으로 비교해요</h2>
+            <p>위에서 선택한 농장의 마지막 저장 정보를 기준으로 해요.</p>
+            <h3>계산 준비 중</h3>
+            <p>작물별 재배 수익과 절임통·술통·숙성통 효율 비교를 준비하고 있어요. 현재는 농장 날짜와 소지금까지 확인할 수 있어요.</p>
+            <p>작물 가격과 성장 기간, 가공 시간 정보가 연결되면 비교 결과를 여기에 보여드릴게요.</p>
+          </main>
+        )}
+        {session && tab !== "효율 계산기" && (
           <>
             <details className="session">
               <summary>
@@ -1291,7 +1314,16 @@ export default function App() {
                                     </p>
                                   )}
                                   <p>{advice.summary}</p>
-                                  {advice.rule === "save-format" ? (
+                                  {i.mapCorrection && <>
+                                    {i.mapCorrection.target && <p>대상 맵: {targetLabel(i.mapCorrection.target)}</p>}
+                                    {!i.mapCorrection.packs.length && <p>관련 콘텐츠 팩은 로그에서 확인되지 않았어요.</p>}
+                                    {!!i.mapCorrection.tilesheets.length && <details>
+                                      <summary>보정 내용 보기 ({i.mapCorrection.tilesheets.length}개)</summary>
+                                      <p>대상 맵: {i.mapCorrection.target}</p>
+                                      <ul>{i.mapCorrection.tilesheets.map((tile) => <li key={tile.id + tile.source}>{tile.id} · {tile.source}</li>)}</ul>
+                                    </details>}
+                                  </>}
+                                  {advice.rule === "save-format" || advice.rule === "map-correction" ? (
                                     <p><strong>{advice.action}</strong></p>
                                   ) : (
                                     <>

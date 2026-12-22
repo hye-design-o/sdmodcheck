@@ -325,7 +325,7 @@ describe("오류 해석과 중요도", () => {
       "주의",
       "game",
       "automatic-correction",
-      "자동해결",
+      "자동 보정 완료",
     ],
   ])("%s", (text, severity, source, rule, priority) => {
     const input = issue(text, severity as Issue["severity"], source);
@@ -340,7 +340,7 @@ describe("오류 해석과 중요도", () => {
       priority: "해결 필요",
     });
   });
-  it("알 수 없는 오류를 자동해결이나 단순 참고로 낮추지 않는다", () => {
+  it("알 수 없는 오류를 자동 보정 완료이나 단순 참고로 낮추지 않는다", () => {
     expect(
       explainIssue(issue("Unknown error after fixed map lookup")),
     ).toMatchObject({ rule: "unknown", priority: "확인 필요" });
@@ -475,7 +475,7 @@ describe("여러 줄 경고 묶기", () => {
     expect(warning.detail).toContain("- SpaceCore");
     expect(s.lines[warning.lines[1] - 1]).toContain("----");
     expect(s.issues[1].lines).toEqual([16, 17]);
-    expect(explainIssue(s.issues[1]).priority).toBe("자동해결");
+    expect(explainIssue(s.issues[1]).priority).toBe("자동 보정 완료");
   });
   it("일반 경고도 들여쓴 설명·목록을 묶되 다른 제목·주체·심각도를 분리한다", () => {
     const s = parseLog([
@@ -504,12 +504,57 @@ describe("여러 줄 경고 묶기", () => {
     ].join("\n"));
     expect(s.issues.map((i) => i.lines)).toEqual([[1, 2], [3], [4], [5]]);
   });
-  it("보정 실패나 저장 오류는 자동해결·참고사항으로 낮추지 않는다", () => {
+  it("보정 실패나 저장 오류는 자동 보정 완료·참고사항으로 낮추지 않는다", () => {
     const s = parseLog([
       "[10:00:00 WARN SMAPI] Could not fix broken map replacement: Maps/Test",
       "[10:00:01 ERROR SMAPI] save serializer failed",
       "[10:00:02 WARN SMAPI] save serializer failed",
     ].join("\n"));
     expect(s.issues.every((i) => explainIssue(i).priority === "확인 필요")).toBe(true);
+  });
+});
+
+describe("TRACE 맵 자동 보정 근거 연결", () => {
+  const raw = readFileSync("tests/fixtures/map-corrections.txt", "utf8");
+  it("앞뒤 로드 기록·경고·타일시트를 같은 맵으로 묶고 모든 원문 줄을 보존한다", () => {
+    const s = parseLog(raw);
+    expect(s.issues).toHaveLength(1);
+    const issue = s.issues[0];
+    expect(issue.lines).toEqual([3, 4, 5, 6, 7, 8, 9]);
+    expect(issue.mapCorrection).toMatchObject({ target: "Maps/Farm_Combat", packs: ["Demo Farm"], count: 3 });
+    expect(issue.mapCorrection?.tilesheets.map((t) => t.id)).toEqual(["extra", "v16_Outdoors2"]);
+    expect(issue.mapCorrection?.tilesheets[0].source).toBe("Maps\\spring_outdoorTileSheet_extra");
+    expect(issue.affected).toEqual([s.mods[0].key]);
+    expect(explainIssue(issue)).toMatchObject({ rule: "map-correction", priority: "자동 보정 완료", title: "Demo Farm — 맵 자동 보정" });
+  });
+  it("관련 TRACE가 없으면 대상 맵·팩·누락 원인을 추측하지 않는다", () => {
+    const s = parseLog("[10:00:00 INFO SMAPI] Ready\n[10:00:01 WARN Content Patcher] SMAPI fixed maps loaded by this mod to prevent errors. See the log file for details.");
+    expect(s.issues).toHaveLength(1);
+    expect(s.issues[0].mapCorrection).toMatchObject({ packs: [], tilesheets: [] });
+    expect(s.issues[0].mapCorrection?.target).toBeUndefined();
+    expect(explainIssue(s.issues[0]).summary).not.toContain("타일시트가 빠져");
+    expect(explainIssue(s.issues[0]).title).not.toContain("Content Patcher");
+  });
+  it.each([
+    ["대상이 다른 로드", "Maps/Farm_Combat", "Maps/Town"],
+    ["기록 주체가 다른 로드", "TRACE SMAPI] Content Patcher loaded asset", "TRACE Other] Content Patcher loaded asset"],
+    ["로더가 다른 로드", "Content Patcher loaded asset", "Other Loader loaded asset"],
+  ])("%s를 관련 팩으로 연결하지 않는다", (_, before, after) => {
+    const modified = raw.split("\n").map((line) => line.includes("loaded asset") ? line.replace(before, after) : line).join("\n");
+    const issue = parseLog(modified).issues[0];
+    expect(issue.mapCorrection?.packs).toEqual([]);
+    expect(issue.affected).toEqual([]);
+  });
+  it("같은 맵이라도 시점이 다르거나 여러 팩 후보가 있으면 이름을 확정하지 않는다", () => {
+    const stale = raw.split("\n").map((line) => line.includes("loaded asset") ? line.replace(/10:00:0[12]/, "10:05:00") : line).join("\n");
+    expect(parseLog(stale).issues[0].mapCorrection?.packs).toEqual([]);
+    const ambiguous = raw.replaceAll("(for the 'Demo Farm' content pack).", "(for the 'Demo Farm' content pack).\n[10:00:01 TRACE SMAPI] Content Patcher loaded asset 'Maps/Farm_Combat' (for the 'Other Farm' content pack).\n[10:00:02 TRACE SMAPI] Content Patcher loaded asset 'Maps/Farm_Combat' (for the 'Other Farm' content pack).");
+    expect(parseLog(ambiguous).issues[0].mapCorrection?.packs).toEqual([]);
+  });
+  it("보정 TRACE만 있어도 해석하며 다른 맵과 실제 오류는 분리한다", () => {
+    const only = raw.split("\n").filter((line) => !line.includes("WARN")).join("\n");
+    const s = parseLog(only + "\n[10:00:03 TRACE SMAPI] Fixed broken map replacement: Content Patcher loaded 'Maps/Town' without a required tilesheet (id: extra, source: Maps/town).\n[10:00:03 ERROR Content Patcher] Could not apply patch: Maps/Town");
+    expect(s.issues.filter((i) => i.mapCorrection)).toHaveLength(2);
+    expect(s.issues.filter((i) => explainIssue(i).priority === "확인 필요")).toHaveLength(1);
   });
 });

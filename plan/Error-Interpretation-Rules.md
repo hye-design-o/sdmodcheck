@@ -9,7 +9,7 @@
 | 해결 필요 | 모드 실행 실패, 선행 누락·실행 실패, 중복 설치, 버전 불일치, 저장 실패 |
 | 확인 필요 | 일부 리텍 실패, 모드 설정 오류, 파일 읽기 실패, 원인을 특정하지 못한 오류·경고 |
 | 참고사항 | 원본 파일 변경 안내, 저장 방식 변경 안내, 업데이트 |
-| 자동해결 | 지도 보정 또는 화면 UI 자동 보정이 실제 로그에 기록된 경우 |
+| 자동 보정 완료 | 지도 보정 또는 화면 UI 자동 보정이 실제 로그에 기록된 경우 |
 
 저장 방식 변경 안내와 저장 실패는 다릅니다. 원본 변경·저장 방식 안내도 ERROR이면 단순 참고사항으로 내리지 않습니다. 모드 전체의 로드 실패는 설정 파일 문제라는 이유로 중요도를 낮추지 않습니다.
 
@@ -24,7 +24,8 @@
 | save-failed | 저장 실패를 명시한 기록 | 세이브 백업, 공간·권한·관련 모드 공지 확인 |
 | mod-settings | 기존 GMCM 설정 메뉴 오류 진단 | 해당 설정을 건너뛰고 관련 모드 확인 |
 | load-failed | 그 밖의 모드 로드 실패 | 설치 방법·선행·지원 버전 확인 |
-| automatic-correction | Fixed broken map replacement 또는 정확한 UI 보정 문구 | 정상 표시되면 별도 작업 불필요 |
+| map-correction | SMAPI fixed maps loaded by this mod 및 관련 TRACE 보정·로드 기록 | 현재 조치 불필요, 대상과 보정 내용 확인 |
+| automatic-correction | 그 밖의 Fixed broken map replacement 또는 정확한 UI 보정 문구 | 정상 표시되면 별도 작업 불필요 |
 | original-files | WARN의 modified or corrupted 안내 | 직접 적용한 리텍인지 확인 |
 | save-format | WARN의 Changed save serializer / These mods change the save serializer 안내 | 세이브 파일 관련 주의, 현재 조치 불필요 |
 | update | 파서의 업데이트 정보 | 배포 글의 변경 사항·호환 버전 확인 |
@@ -33,6 +34,20 @@
 | invalid-json | JSON 구문·변환 오류 | 직접 수정한 내용 또는 압축 해제 상태 확인 |
 | missing-file | 명시적 파일·폴더 없음 예외 | 배포 파일 누락·압축 해제 상태 확인 |
 | unknown | 등록 규칙에 해당하지 않는 오류·경고 | 최근 변경·실제 증상 확인, 필요 시 제작자에게 원문 전달 |
+
+## 맵 자동 보정 근거 연결
+
+구현: `src/core/mapCorrections.ts`.
+
+- WARN의 `SMAPI fixed maps loaded by this mod to prevent errors.`를 인식합니다. 상세 TRACE가 없어도 보정 완료 사실은 표시하되 대상 맵·팩·누락 원인은 알 수 없다고 안내합니다.
+- SMAPI TRACE의 `Fixed broken map replacement: 로더 loaded '맵' without a required tilesheet (id: ..., source: ...).`에서 로더·맵·타일시트 ID·이미지 경로를 추출합니다.
+- 앞뒤 40줄 이내, 같은 로그 시각, 같은 로더·맵인 SMAPI TRACE `loaded asset ... (for the '팩 이름' content pack)` 기록만 연결 후보로 봅니다. 맵 경로는 대소문자와 슬래시를 정규화합니다.
+- 후보의 팩 이름이 하나일 때만 표시합니다. 여러 팩 후보가 있으면 가장 가까운 줄이라는 이유로 하나를 선택하지 않습니다. 팩 이름이 모드 목록에서 유일하게 일치할 때만 관련 모드 키를 연결합니다.
+- 같은 로더·대상 맵의 보정은 하나로 묶고 타일시트 목록은 중복 제거합니다. 반복 발생을 포함한 경고·보정·로드 근거 줄 번호를 모두 보존합니다. 관련 없는 ERROR는 유지합니다.
+- 이 시간·거리 범위를 벗어난 기록은 확정 연결하지 않습니다. 로그 시각만으로 모든 모드의 인과관계를 판단하지 않습니다.
+- 자동 보정 완료는 참고사항과 함께 기본 접힘 상태로 표시합니다.
+
+로그 형식 참고: [Stardew Valley 포럼의 보정 로그 예시](https://forums.stardewvalley.net/threads/modded-map-seemingly-loading-just-fine-but-smapi-warnings-are-telling-me-its-broken.48722/).
 
 ## 확장 원칙
 

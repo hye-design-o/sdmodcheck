@@ -1693,7 +1693,7 @@ footer {
   background: #e8e8e0;
   color: #50594b;
 }
-.issue-priority[data-priority="자동해결"] {
+.issue-priority[data-priority="자동 보정 완료"] {
   background: #dfead8;
   color: #315e31;
 }

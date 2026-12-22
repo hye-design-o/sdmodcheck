@@ -1,3 +1,6 @@
+import { readFarmExports } from "./core/farmFiles";
+import { Calculator } from "./components/Calculator";
+import type { FarmSaveSummary } from "./core/farmSave";
 import { Sidebar } from "./components/Sidebar";
 import { Connections } from "./components/Connections";
 import { Library } from "./components/Library";
@@ -74,10 +77,10 @@ export default function App() {
     "개요",
   );
   const showHome = tab === "초기 화면" || (!session && tab !== "효율 계산기");
-  const [hasFarm, setHasFarm] = useState(false);
-  useEffect(() => {
-    if (!hasFarm && tab === "효율 계산기") setTab("모드 목록");
-  }, [hasFarm, tab]);
+  const [farm, setFarm] = useState<FarmSaveSummary>();
+  const hasFarm = !!farm;
+  const farmExportDirectory = useRef<any>();
+
   const [category, setCategory] = useState<string>("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [workspaceReady, setWorkspaceReady] = useState(false);
@@ -405,6 +408,7 @@ export default function App() {
     };
     try {
       let entries;
+      let selectedHandle: any;
       if (files) {
         start();
         const selectedFiles = Array.from(files);
@@ -418,6 +422,7 @@ export default function App() {
           mode: "read",
         });
         if (ticket !== generation.current || controller.signal.aborted) return;
+        selectedHandle = handle;
         start();
         entries = await walkDirectory(
           handle,
@@ -440,6 +445,7 @@ export default function App() {
         setMessage("모드를 찾지 못했어요. manifest.json이 들어 있는 Mods 폴더를 선택해 주세요.");
         return;
       }
+      farmExportDirectory.current = selectedHandle;
       indexed.mode = files ? "fallback" : "picker";
       setFolder(indexed);
       setTab("모드 목록");
@@ -671,7 +677,7 @@ export default function App() {
       ? local.framework
       : (selectedMod?.framework ?? "미확인");
   return (
-    <div className={"app " + (selected ? "has-detail " : "") + (!session && !hasFarm ? "is-welcome" : "")}>
+    <div className={"app " + (selected ? "has-detail " : "") + (!session && !hasFarm && tab !== "효율 계산기" ? "is-welcome" : "")}>
       <Sidebar
         session={session}
         hasFarm={hasFarm}
@@ -748,7 +754,7 @@ export default function App() {
                 )}
             </h1>
           </div>
-          {session && !showHome && <div className="header-actions">
+          {session && !showHome && tab !== "효율 계산기" && <div className="header-actions">
             <button
               disabled={!workspaceReady || fileBusy || busy}
               onClick={() => saveInput.current?.click()}
@@ -871,33 +877,25 @@ export default function App() {
             <small>모드가 많으면 시간이 조금 걸릴 수 있어요.</small>
           </dialog>
         )}
-        {session?.snapshot && !showHome && (
+        {session?.snapshot && !showHome && tab !== "효율 계산기" && (
           <p className="notice">
             저장한 모드 목록이에요. 현재 설치 상태와 오류를 확인하려면 새 SMAPI
             로그를 불러와 주세요. 이미지는 Mods 폴더를 다시 연결하면 볼 수
             있어요.
           </p>
         )}
-        {resolution && !showHome && <p className="notice">새 로그 확인: {resolution}</p>}
+        {resolution && !showHome && tab !== "효율 계산기" && <p className="notice">새 로그 확인: {resolution}</p>}
         <Connections
           home={showHome}
-          onFarmConnection={setHasFarm}
+          onCalculator={() => setTab("효율 계산기")}
           disabled={!workspaceReady || busy || fileBusy || connecting}
           onLog={() => logInput.current?.click()}
           onMods={() => void connect()}
           onImport={() => saveInput.current?.click()}
           onDrop={(file) => void loadLog(file)}
         />
-        {session?.folderOnly && !showHome && <p className="notice">폴더에서 찾은 모드예요. 실행 상태와 오류는 SMAPI 로그를 불러오면 확인할 수 있어요.</p>}
-        {tab === "효율 계산기" && hasFarm && (
-          <main className="calculator-panel panel" aria-label="효율 계산기 안내">
-            <h2>내 농장 기준으로 비교해요</h2>
-            <p>위에서 선택한 농장의 마지막 저장 정보를 기준으로 해요.</p>
-            <h3>계산 준비 중</h3>
-            <p>작물별 재배 수익과 절임통·술통·숙성통 효율 비교를 준비하고 있어요. 현재는 농장 날짜와 소지금까지 확인할 수 있어요.</p>
-            <p>작물 가격과 성장 기간, 가공 시간 정보가 연결되면 비교 결과를 여기에 보여드릴게요.</p>
-          </main>
-        )}
+        {session?.folderOnly && !showHome && tab !== "효율 계산기" && <p className="notice">폴더에서 찾은 모드예요. 실행 상태와 오류는 SMAPI 로그를 불러오면 확인할 수 있어요.</p>}
+        <div hidden={tab !== "효율 계산기"}><Calculator farm={farm} onFarm={setFarm} readModExports={async () => folder && farmExportDirectory.current ? readFarmExports(farmExportDirectory.current) : []} mods={session?.mods.map(m => m.id).filter((id): id is string => !!id) ?? []} /></div>
         {session && !showHome && tab !== "효율 계산기" && (
           <>
             <details className="session">

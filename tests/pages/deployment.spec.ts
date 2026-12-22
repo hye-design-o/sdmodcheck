@@ -58,6 +58,14 @@ test("Pages 경로에서 리소스·로그 분석·오프라인 글꼴 로드", 
     page.getByText("로그를 불러왔어요.", { exact: false }),
   ).toBeVisible();
   await expect(page.locator(".mod-card").first()).toBeVisible();
+  await page.getByRole("button", { name: "효율 계산기", exact: true }).click();
+  await page.getByLabel("농장 세이브 파일", { exact: true }).setInputFiles({
+    name: "Farm_123", mimeType: "text/xml",
+    buffer: Buffer.from("<SaveGame><player><farmName>테스트</farmName><money>100</money></player><year>1</year><currentSeason>summer</currentSeason><dayOfMonth>1</dayOfMonth></SaveGame>"),
+  });
+  const calculator=page.getByRole("main", { name: "효율 계산기", exact: true });
+  await expect(calculator.getByRole("tab", { name: "작물", exact: true })).toBeVisible();
+  await expect.poll(() => calculator.locator("tbody img").first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   const cached = await page.evaluate(async () => {
     const names = await caches.keys();
     const cache = await caches.open(

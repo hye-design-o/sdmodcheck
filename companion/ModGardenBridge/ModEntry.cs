@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
@@ -18,7 +21,9 @@ public sealed class ModEntry : Mod
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true
+        WriteIndented = true,
+        IncludeFields = true,
+        Converters = { new JsonStringEnumConverter() }
     };
     private bool pendingExport;
 
@@ -177,12 +182,16 @@ public sealed class ModEntry : Mod
                 extraHarvestChance = pair.Value.ExtraHarvestChance,
                 harvestMaxIncreasePerFarmingLevel = pair.Value.HarvestMaxIncreasePerFarmingLevel
             }).ToArray(),
+            machineData,
+            machineNames = machineData.Keys.ToDictionary(id => id, id => ItemRegistry.GetData(id)?.DisplayName ?? id),
             items = objectData.Select(pair => new
             {
                 itemId = "(O)" + pair.Key,
                 name = ItemRegistry.GetData("(O)" + pair.Key)?.DisplayName ?? pair.Value.Name,
                 basePrice = pair.Value.Price,
-                category = pair.Value.Category
+                category = pair.Value.Category,
+                contextTags = ItemRegistry.Create("(O)" + pair.Key).GetContextTags().ToArray(),
+                icon = CaptureIcon("(O)" + pair.Key)
             }).ToArray(),
             coverage = new
             {
@@ -193,11 +202,31 @@ public sealed class ModEntry : Mod
                 recommendationsReady = false,
                 unsupported = new[] {
                     "chest-inventories", "garden-pots", "seed-shop-prices-and-availability",
-                    "machine-recipes-and-dynamic-overrides", "cask-aging-progress",
+                    "conditional-machine-rules-and-dynamic-overrides", "cask-aging-progress",
                     "active-buffs-and-price-overrides", "available-untilled-land", "crop-source-mod-attribution"
                 }
             }
         };
+    }
+
+    // Copy only a small item sprite; exported icons remain local to the snapshot.
+    private static string? CaptureIcon(string id)
+    {
+        try
+        {
+            var data = ItemRegistry.GetData(id);
+            if (data is null) return null;
+            var rect = data.GetSourceRect();
+            if (rect.Width < 1 || rect.Height < 1 || rect.Width > 128 || rect.Height > 128) return null;
+            Color[] pixels = new Color[rect.Width * rect.Height];
+            data.GetTexture().GetData(0, rect, pixels, 0, pixels.Length);
+            using var texture = new Texture2D(Game1.graphics.GraphicsDevice, rect.Width, rect.Height);
+            texture.SetData(pixels);
+            using var stream = new MemoryStream();
+            texture.SaveAsPng(stream, rect.Width, rect.Height);
+            return "data:image/png;base64," + Convert.ToBase64String(stream.ToArray());
+        }
+        catch { return null; }
     }
 
     private static object DescribeItem(SObject item) => new
@@ -205,6 +234,7 @@ public sealed class ModEntry : Mod
         itemId = item.QualifiedItemId,
         name = item.DisplayName,
         stack = item.Stack,
-        quality = item.Quality
+        quality = item.Quality,
+        preservedParentSheetIndex = item.preservedParentSheetIndex.Value
     };
 }

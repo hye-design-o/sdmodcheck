@@ -49,7 +49,7 @@ export function Sidebar({
   offlineReady: boolean;
   customCategories: string[];
 }) {
-  if (!session && !hasFarm) return null;
+  if (!session && !hasFarm && tab !== "효율 계산기") return null;
   return (
     <aside className="sidebar" aria-label="탐색 메뉴">
       <button className="brand" type="button" aria-label="Mod Garden 초기 화면" onClick={onHome}>
@@ -94,7 +94,7 @@ export function Sidebar({
             )}
           </div>
         ))}
-        {hasFarm && <button
+        {<button
           aria-label="효율 계산기"
           aria-current={tab === "효율 계산기" ? "page" : undefined}
           onClick={() => onTab("효율 계산기")}

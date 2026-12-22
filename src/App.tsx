@@ -44,6 +44,7 @@ import {
   importWorkspace,
 } from "./core/storage";
 const tabs = [
+  "초기 화면",
   "모드 목록",
   "선행 모드",
   "리텍 기록",
@@ -72,6 +73,7 @@ export default function App() {
   const [detailTab, setDetailTab] = useState<"개요" | "사용법" | "메모">(
     "개요",
   );
+  const showHome = tab === "초기 화면" || (!session && tab !== "효율 계산기");
   const [hasFarm, setHasFarm] = useState(false);
   useEffect(() => {
     if (!hasFarm && tab === "효율 계산기") setTab("모드 목록");
@@ -440,6 +442,7 @@ export default function App() {
       }
       indexed.mode = files ? "fallback" : "picker";
       setFolder(indexed);
+      setTab("모드 목록");
       if (!session || session.folderOnly) {
         const next = restoreList({
           checkedAt: new Date().toISOString(),
@@ -672,6 +675,16 @@ export default function App() {
       <Sidebar
         session={session}
         hasFarm={hasFarm}
+        onHome={() => {
+          if (!leaveDraft()) return;
+          setSelected(undefined);
+          setDirty(false);
+          setTab("초기 화면");
+          setCategory("");
+          setFavoritesOnly(false);
+          setQuery("");
+          window.scrollTo({ top: 0, behavior: "instant" });
+        }}
         folder={folder}
         tab={tab}
         category={category}
@@ -715,7 +728,7 @@ export default function App() {
             <h1>
               {tab === "효율 계산기"
                 ? "효율 계산기"
-                : !session
+                : showHome
                 ? "스타듀 모드 라이브러리"
                 : favoritesOnly
                   ? "즐겨찾기"
@@ -735,7 +748,7 @@ export default function App() {
                 )}
             </h1>
           </div>
-          {session && <div className="header-actions">
+          {session && !showHome && <div className="header-actions">
             <button
               disabled={!workspaceReady || fileBusy || busy}
               onClick={() => saveInput.current?.click()}
@@ -858,16 +871,16 @@ export default function App() {
             <small>모드가 많으면 시간이 조금 걸릴 수 있어요.</small>
           </dialog>
         )}
-        {session?.snapshot && (
+        {session?.snapshot && !showHome && (
           <p className="notice">
             저장한 모드 목록이에요. 현재 설치 상태와 오류를 확인하려면 새 SMAPI
             로그를 불러와 주세요. 이미지는 Mods 폴더를 다시 연결하면 볼 수
             있어요.
           </p>
         )}
-        {resolution && <p className="notice">새 로그 확인: {resolution}</p>}
+        {resolution && !showHome && <p className="notice">새 로그 확인: {resolution}</p>}
         <Connections
-          home={!session && tab !== "효율 계산기"}
+          home={showHome}
           onFarmConnection={setHasFarm}
           disabled={!workspaceReady || busy || fileBusy || connecting}
           onLog={() => logInput.current?.click()}
@@ -875,7 +888,7 @@ export default function App() {
           onImport={() => saveInput.current?.click()}
           onDrop={(file) => void loadLog(file)}
         />
-        {session?.folderOnly && <p className="notice">폴더에서 찾은 모드예요. 실행 상태와 오류는 SMAPI 로그를 불러오면 확인할 수 있어요.</p>}
+        {session?.folderOnly && !showHome && <p className="notice">폴더에서 찾은 모드예요. 실행 상태와 오류는 SMAPI 로그를 불러오면 확인할 수 있어요.</p>}
         {tab === "효율 계산기" && hasFarm && (
           <main className="calculator-panel panel" aria-label="효율 계산기 안내">
             <h2>내 농장 기준으로 비교해요</h2>
@@ -885,7 +898,7 @@ export default function App() {
             <p>작물 가격과 성장 기간, 가공 시간 정보가 연결되면 비교 결과를 여기에 보여드릴게요.</p>
           </main>
         )}
-        {session && tab !== "효율 계산기" && (
+        {session && !showHome && tab !== "효율 계산기" && (
           <>
             <details className="session">
               <summary>

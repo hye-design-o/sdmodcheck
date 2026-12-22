@@ -1440,7 +1440,7 @@ footer {
   .brand {
     margin: 0 auto 30px;
   }
-  .brand > div,
+  .brand > span,
   .side-nav button > span,
   .category-nav button > span,
   .nav-label,
@@ -1837,3 +1837,6 @@ footer {
 
 .app-version { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; font-size: 14px; }
 .app-version strong { color: var(--green); }
+
+button.brand { border: 0; background: transparent; padding: 0; text-align: left; border-radius: 6px; }
+button.brand:hover { color: #234728; }

@@ -22,6 +22,7 @@ export function Sidebar({
   folder,
   tab,
   onTab,
+  onHome,
   category,
   onCategory,
   favoritesOnly,
@@ -37,6 +38,7 @@ export function Sidebar({
   folder?: FolderIndex;
   tab: string;
   onTab: (tab: string) => void;
+  onHome: () => void;
   category: string;
   onCategory: (category: string) => void;
   favoritesOnly: boolean;
@@ -50,14 +52,14 @@ export function Sidebar({
   if (!session && !hasFarm) return null;
   return (
     <aside className="sidebar" aria-label="탐색 메뉴">
-      <div className="brand">
+      <button className="brand" type="button" aria-label="Mod Garden 초기 화면" onClick={onHome}>
         <GardenMark />
-        <div>
+        <span>
           Mod
           <br />
           Garden<small>스타듀 모드 라이브러리</small>
-        </div>
-      </div>
+        </span>
+      </button>
       <nav className="side-nav" aria-label="라이브러리 탐색">
         {!session && <button onClick={() => onTab("모드 목록")} aria-current={tab === "모드 목록" ? "page" : undefined}><Icon name="folder" /><span>정보 연결</span></button>}
         {session && nav.map(([key, title, icon], i) => (

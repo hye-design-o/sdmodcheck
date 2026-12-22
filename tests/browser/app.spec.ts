@@ -875,6 +875,18 @@ test("첫 화면 연결 버튼·세이브 갱신·잘못된 세이브 보존·�
   await page.getByRole("button", { name: "효율 계산기", exact: true }).click();
   await expect(page.getByRole("heading", { name: "효율 계산기", exact: true })).toBeVisible();
   await expect(page.getByRole("main", { name: "효율 계산기 안내" })).toContainText("계산 준비 중");
+  await page.getByRole("button", { name: "Mod Garden 초기 화면" }).click();
+  await expect(page.locator("main.empty")).toBeVisible();
+  await expect(page.locator("main.empty").getByRole("button", { name: "SMAPI 로그 불러오기" })).toBeVisible();
+  await expect(page.locator(".mod-card")).toHaveCount(0);
+  await expect(page.locator(".farm-summary")).toContainText("2년 여름 9일");
+  await page.getByRole("button", { name: "모드 목록", exact: true }).click();
+  await expect(page.locator(".mod-card")).toContainText("테스트 모드");
+  const logo = page.getByRole("button", { name: "Mod Garden 초기 화면" });
+  await logo.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main.empty")).toBeVisible();
+  await page.getByRole("button", { name: "효율 계산기", exact: true }).click();
   await page.screenshot({ path: "test-results/calculator-menu.png", fullPage: true });
   await expect(page.locator(".mod-card")).toHaveCount(0);
   await expect(page.locator(".farm-summary")).toContainText("2년 여름 9일");

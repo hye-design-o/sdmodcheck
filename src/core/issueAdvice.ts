@@ -116,14 +116,19 @@ export function explainIssue(issue: Issue): IssueAdvice {
       "설치된 게임 파일이 원본과 달라요. 직접 덮어쓴 리텍도 여기에 포함돼요.",
       "직접 변경한 리텍이라면 그대로 사용해도 돼요. 의도한 변경이 아니고 게임에 문제가 있다면 게임 파일 복구를 확인해 주세요.",
     );
-  if (issue.severity === "주의" && /save serializer/i.test(text))
+  if (issue.severity === "주의" && /(?:Changed save serializer|These mods change the save serializer)/i.test(text)) {
+    const names = [...new Set(text.split("\n").flatMap((line) => {
+      const match = line.trim().match(/^-\s+(.+)$/);
+      return match ? [match[1]] : [];
+    }))];
     return result(
       "save-format",
       "참고사항",
-      "저장 방식에 영향을 주는 모드가 있어요",
-      "모드가 세이브 파일을 저장하는 방식에 관여하고 있어요. 이 안내만으로 저장 실패를 뜻하지는 않아요.",
-      "해당 모드를 빼거나 바꾸기 전에 세이브를 백업하고, 배포 글의 삭제 안내를 확인해 주세요.",
+      `${names.length ? names.join(", ") + " — " : ""}세이브 파일 관련 주의`,
+      "이 모드는 게임의 저장 방식을 변경해요. 사용 중인 세이브에서 모드를 삭제하면 저장 파일을 불러오지 못할 수 있어요.",
+      "현재 조치할 필요가 없어요.",
     );
+  }
   if (issue.severity === "업데이트")
     return result(
       "update",

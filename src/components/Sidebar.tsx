@@ -45,6 +45,7 @@ export function Sidebar({
   offlineReady: boolean;
   customCategories: string[];
 }) {
+  if (!session) return null;
   return (
     <aside className="sidebar" aria-label="탐색 메뉴">
       <div className="brand">

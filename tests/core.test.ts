@@ -459,3 +459,57 @@ describe("Mod Garden 저장파일", () => {
     expect(JSON.stringify(parsed)).not.toContain("private");
   });
 });
+
+describe("여러 줄 경고 묶기", () => {
+  it("제목·구분선·설명·모드 목록과 반복 경고를 묶고 모든 원본 줄을 보존한다", () => {
+    const s = parseLog(readFileSync("tests/fixtures/grouped-warnings.txt", "utf8"));
+    expect(s.issues).toHaveLength(2);
+    const warning = s.issues[0];
+    expect(warning.lines).toEqual([2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]);
+    expect(explainIssue(warning)).toMatchObject({
+      title: "SpaceCore — 세이브 파일 관련 주의",
+      priority: "참고사항",
+      action: "현재 조치할 필요가 없어요.",
+    });
+    expect(warning.detail).toContain("you uninstall these mods.");
+    expect(warning.detail).toContain("- SpaceCore");
+    expect(s.lines[warning.lines[1] - 1]).toContain("----");
+    expect(s.issues[1].lines).toEqual([16, 17]);
+    expect(explainIssue(s.issues[1]).priority).toBe("자동해결");
+  });
+  it("일반 경고도 들여쓴 설명·목록을 묶되 다른 제목·주체·심각도를 분리한다", () => {
+    const s = parseLog([
+      "[10:00:00 WARN SMAPI]    First warning",
+      "[10:00:00 WARN SMAPI]    ======",
+      "[10:00:00 WARN SMAPI]       Explanation",
+      "[10:00:00 WARN SMAPI]       - Demo",
+      "[10:00:00 WARN SMAPI]    Second warning",
+      "[10:00:00 WARN Other]       Separate warning",
+      "[10:00:00 ERROR SMAPI]       Failed to save the game",
+    ].join("\n"));
+    expect(s.issues.map((i) => i.lines)).toEqual([[1, 2, 3, 4], [5], [6], [7]]);
+    expect(explainIssue(s.issues[3]).priority).toBe("해결 필요");
+  });
+  it("독립 구분선과 빈 메시지를 경고로 만들지 않는다", () => {
+    const s = parseLog("[10:00:00 WARN SMAPI] ======\n[10:00:00 WARN SMAPI]    \n[10:00:00 WARN SMAPI] ----");
+    expect(s.issues).toHaveLength(0);
+  });
+  it("같은 경고라도 기록 주체나 대상이 다르면 합치지 않는다", () => {
+    const s = parseLog([
+      "[10:00:00 WARN SMAPI] Missing asset A",
+      "[10:00:01 WARN SMAPI] Missing asset A",
+      "[10:00:02 WARN Other] Missing asset A",
+      "[10:00:03 WARN SMAPI] Missing asset B",
+      "[10:00:04 ERROR SMAPI] Missing asset A",
+    ].join("\n"));
+    expect(s.issues.map((i) => i.lines)).toEqual([[1, 2], [3], [4], [5]]);
+  });
+  it("보정 실패나 저장 오류는 자동해결·참고사항으로 낮추지 않는다", () => {
+    const s = parseLog([
+      "[10:00:00 WARN SMAPI] Could not fix broken map replacement: Maps/Test",
+      "[10:00:01 ERROR SMAPI] save serializer failed",
+      "[10:00:02 WARN SMAPI] save serializer failed",
+    ].join("\n"));
+    expect(s.issues.every((i) => explainIssue(i).priority === "확인 필요")).toBe(true);
+  });
+});

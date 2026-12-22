@@ -63,6 +63,7 @@ export interface Session {
   partial: boolean;
   hasTrace: boolean;
   snapshot?: boolean;
+  folderOnly?: boolean;
 }
 export interface Metadata {
   memo: string;

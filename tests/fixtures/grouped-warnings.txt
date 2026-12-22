@@ -1,0 +1,18 @@
+[10:00:00 INFO  SMAPI] Ready
+[10:00:01 WARN  SMAPI]    Changed save serializer
+[10:00:01 WARN  SMAPI]    --------------------------------------------------
+[10:00:01 WARN  SMAPI]       These mods change the save serializer. They may corrupt your save files, or make them unusable if
+[10:00:01 WARN  SMAPI]       you uninstall these mods.
+
+[10:00:01 WARN  SMAPI]       - SpaceCore
+
+[10:00:02 INFO  SMAPI] Ready
+[10:00:03 WARN  SMAPI]    Changed save serializer
+[10:00:03 WARN  SMAPI]    --------------------------------------------------
+[10:00:03 WARN  SMAPI]       These mods change the save serializer. They may corrupt your save files, or make them unusable if
+[10:00:03 WARN  SMAPI]       you uninstall these mods.
+
+[10:00:03 WARN  SMAPI]       - SpaceCore
+[10:00:04 INFO  SMAPI] Fixed broken map replacement: Maps/Test
+[10:00:05 INFO  SMAPI] Fixed broken map replacement: Maps/Test
+[10:00:06 WARN  SMAPI] --------------------------------------------------

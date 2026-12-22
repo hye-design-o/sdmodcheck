@@ -1,0 +1,10 @@
+{
+  "Name": "Mod Garden Bridge",
+  "Author": "hye-design-o",
+  "Version": "0.1.0",
+  "Description": "농장 정보를 Mod Garden용 JSON 파일로 저장해요.",
+  "UniqueID": "hyedesigno.ModGardenBridge",
+  "EntryDll": "ModGardenBridge.dll",
+  "MinimumApiVersion": "4.1.0",
+  "UpdateKeys": []
+}

@@ -1783,3 +1783,49 @@ footer {
     text-align: left;
   }
 }
+
+.issue-group-collapsed {
+  margin-top: 20px;
+  border: 1px solid var(--line, #d8dfcf);
+  border-radius: 12px;
+  background: #f5f6f1;
+}
+.issue-group-collapsed > summary {
+  padding: 18px 20px;
+  color: var(--muted);
+}
+.issue-group-collapsed > summary .issue-group-title {
+  display: inline-flex;
+  margin: 0 16px 0 8px;
+  font-size: 16px;
+  color: var(--ink);
+}
+.issue-group-hint {
+  font-size: 14px;
+  font-weight: 400;
+}
+.issue-group-content {
+  padding: 0 16px 4px;
+}
+@media (max-width: 760px) {
+  .issue-group-hint {
+    display: block;
+    margin: 8px 0 0 24px;
+  }
+}
+
+.is-welcome .main-shell { margin-left: 0; }
+.is-welcome .status { left: 24px; }
+.connection-home { max-width: 840px; }
+.connection-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 24px 0; }
+.connection-buttons button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 18px; font-size: 16px; }
+.connection-home .welcome-upload { width: auto; margin: 0; }
+.connection-home > small { display: block; }
+.farm-connection { margin: 12px 0 20px; }
+.farm-connection .connection-buttons { justify-content: flex-start; margin: 0; }
+.farm-summary { text-align: left; padding: 20px; margin-top: 16px; border: 1px solid #d8dfcf; border-radius: 12px; background: #f5f6f1; }
+.farm-summary p { font-size: 14px; }
+@media (max-width: 760px) {
+  .connection-buttons { flex-direction: column; }
+  .connection-buttons button, .connection-home .welcome-upload { width: 100%; }
+}

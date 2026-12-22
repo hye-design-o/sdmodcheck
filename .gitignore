@@ -13,3 +13,10 @@ test-results/
 coverage/
 release/
 *.modgarden.json
+
+# SMAPI companion build outputs and local farm snapshots
+companion/**/bin/
+companion/**/obj/
+companion/**/exports/
+*.modgarden-farm.json
+*.modgarden-farm.json.tmp

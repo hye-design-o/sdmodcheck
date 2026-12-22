@@ -103,7 +103,8 @@ describe("GMCM 설정 화면 QA 회귀", () => {
     expect(
       other.issues.find((i) => i.runtime)?.runtime?.relatedLines,
     ).toHaveLength(0);
-    expect(other.issues.filter((i) => !i.runtime)).toHaveLength(12);
+    expect(other.issues.filter((i) => !i.runtime)).toHaveLength(1);
+    expect(other.issues.find((i) => !i.runtime)?.lines).toHaveLength(12);
   });
   it("각 ERROR 헤더는 연속해서 나와도 별개의 이벤트다", () => {
     const s = parseLog(fixture.replace(/^.*WARN.*\n/gm, ""));

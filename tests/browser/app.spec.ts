@@ -557,6 +557,8 @@ test("첫 화면 중앙 버튼·기본 목록·JA·오류 해석과 중요도", 
   await expect(
     page.getByRole("heading", { name: "일부 리텍을 적용하지 못했어요" }),
   ).toBeVisible();
+  await expect(page.locator(".issue-group-collapsed[open]")).toHaveCount(0);
+  await page.locator(".issue-group-collapsed > summary").filter({ hasText: "참고사항" }).click();
   await expect(
     page.getByText("직접 변경한 리텍이라면 그대로 사용해도 돼요.", {
       exact: false,
@@ -783,4 +785,91 @@ test("저장파일: 기존 기록 유지·내보내기·다른 브라우저 복�
   } finally {
     await otherContext.close();
   }
+});
+
+test("저장 방식 경고를 한 카드로 안내하고 자동 보정을 분리한다", async ({ page }) => {
+  await page.goto("/");
+  await upload(page, readFileSync("tests/fixtures/grouped-warnings.txt", "utf8"));
+  await page.getByRole("button", { name: "오류 및 경고", exact: true }).click();
+  const card = page.locator(".issue-card").filter({ hasText: "SpaceCore — 세이브 파일 관련 주의" });
+  await expect(card).toHaveCount(1);
+  await expect(card).toBeHidden();
+  const summary = page.locator(".issue-group-collapsed > summary").filter({ hasText: "참고사항" });
+  await expect(summary).toContainText("필요할 때 확인해도 돼요.");
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(card.getByText("참고사항", { exact: true })).toBeVisible();
+  await expect(card.getByText("현재 조치할 필요가 없어요.", { exact: true })).toBeVisible();
+  await expect(card.getByText("이렇게 해보세요", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".issue-card")).toHaveCount(2);
+  await expect(page.locator(".issue-card").filter({ hasText: "자동해결" })).toHaveCount(1);
+  await card.getByText("로그 원문 보기 (13줄)", { exact: true }).click();
+  await expect(card.locator("pre")).toContainText("2: [10:00:01 WARN  SMAPI]    Changed save serializer");
+  await expect(card.locator("pre")).toContainText("15: [10:00:03 WARN  SMAPI]       - SpaceCore");
+  await summary.click();
+  await expect(card).toBeHidden();
+  const autoCard = page.locator(".issue-card").filter({ hasText: "자동해결" });
+  await expect(autoCard).toBeHidden();
+  await page.locator(".issue-group-collapsed > summary").filter({ hasText: "자동해결" }).click();
+  await expect(autoCard).toBeVisible();
+});
+
+test("첫 화면 연결 버튼·세이브 갱신·잘못된 세이브 보존·폴더만으로 시작", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("complementary", { name: "탐색 메뉴" })).toHaveCount(0);
+  for (const name of ["SMAPI 로그 불러오기", "Mods 폴더 연결", "Saves 폴더 연결", "저장파일 불러오기"])
+    await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
+  await page.evaluate(() => {
+    (window as any).farmDay = 8;
+    (window as any).badFarm = false;
+    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async (options: any) => {
+      if (options.id === "mod-garden-saves") return {
+        name: "Saves", kind: "directory",
+        async *values() {
+          for (const [name, label] of [["Demo_123", "테스트 농장"], ["Other_456", "다른 농장"]]) yield {
+            name, kind: "directory",
+            async *values() {
+              yield { name, kind: "file", getFile: async () => new File([
+                (window as any).badFarm ? "<SaveGame>broken" :
+                  `<SaveGame><player><farmName>${label}</farmName><money>12345</money></player><year>2</year><currentSeason>summer</currentSeason><dayOfMonth>${(window as any).farmDay}</dayOfMonth></SaveGame>`
+              ], name, { lastModified: 1000 }) };
+              yield { name: "SaveGameInfo", kind: "file", getFile: () => { throw new Error("Should not read save summary"); } };
+              yield { name: name + "_old", kind: "file", getFile: () => { throw new Error("Should not read backup"); } };
+            }
+          };
+        }
+      };
+      return {
+        name: "Mods", kind: "directory",
+        async *values() {
+          yield { name: "Demo", kind: "directory", async *values() {
+            yield { name: "manifest.json", kind: "file", getFile: async () => new File([
+              JSON.stringify({ Name: "테스트 모드", UniqueID: "Demo.Mod", Version: "1.0", ContentPackFor: { UniqueID: "Pathoschild.ContentPatcher" } })
+            ], "manifest.json") };
+          }};
+        }
+      };
+    }});
+  });
+  await page.getByRole("button", { name: "Saves 폴더 연결", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "농장 선택" })).toHaveCount(1);
+  await expect(page.locator(".farm-summary")).toContainText("2년 여름 8일 · 12,345G · 마지막 저장 기준");
+  await expect(page.locator(".farm-summary")).toContainText("효율 계산은 준비 중이에요.");
+  await page.getByRole("combobox", { name: "농장 선택" }).selectOption("Other_456/Other_456");
+  await page.evaluate(() => { (window as any).farmDay = 9; });
+  await page.getByRole("button", { name: "농장 정보 갱신" }).click();
+  await expect(page.locator(".farm-summary")).toContainText("다른 농장");
+  await expect(page.locator(".farm-summary")).toContainText("2년 여름 9일");
+  await page.evaluate(() => { (window as any).badFarm = true; });
+  await page.getByRole("button", { name: "농장 정보 갱신" }).click();
+  await expect(page.getByText("농장 세이브를 읽지 못했어요.", { exact: false })).toBeVisible();
+  await expect(page.locator(".farm-summary")).toContainText("2년 여름 9일");
+  await page.getByRole("button", { name: "Mods 폴더 연결", exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "탐색 메뉴" })).toBeVisible();
+  await expect(page.locator(".mod-card")).toContainText("테스트 모드");
+  await expect(page.locator(".farm-summary")).toContainText("2년 여름 9일");
+  await page.getByRole("button", { name: "오류 및 경고", exact: true }).click();
+  await expect(page.getByText("실행 오류는 SMAPI 로그를 불러오면 확인할 수 있어요.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "세이브 연결 해제" }).click();
+  await expect(page.locator(".farm-summary")).toHaveCount(0);
 });

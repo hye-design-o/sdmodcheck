@@ -44,6 +44,7 @@ export function parseLog(raw: string, name = "SMAPI 로그"): Session {
   let current: Mod | undefined,
     section: "DLL" | "팩" | undefined,
     lastIssue: Issue | undefined;
+  let noticeIndent = 0, noticeLevel = "";
   const byName = (n: string) =>
     s.mods.filter((m) => normalize(m.name) === normalize(n));
   function dep(from: string, to: string, line: number) {
@@ -118,9 +119,25 @@ export function parseLog(raw: string, name = "SMAPI 로그"): Session {
       }
       return;
     }
-    lastIssue = undefined;
     const [, time, level, source, body] = h;
     const text = body.trim();
+    const indent = body.length - body.trimStart().length;
+    const separator = /^[-=─━_]{3,}$/.test(text);
+    // SMAPI adds a timestamp to every line of a structured warning.
+    // Keep deeper-indented explanations and lists with their heading, but
+    // never absorb a new source, severity, or same-level warning heading.
+    if (
+      lastIssue && level === "WARN" && noticeLevel === level &&
+      lastIssue.source === source &&
+      (separator || !text || indent > noticeIndent ||
+        (/^Changed save serializer\b/i.test(lastIssue.detail) &&
+          /^(?:These mods change the save serializer\b|you uninstall these mods\.|-\s+)/i.test(text)))
+    ) {
+      lastIssue.detail += "\n" + text;
+      lastIssue.lines.push(n);
+      return;
+    }
+    lastIssue = undefined;
     if (level === "TRACE") s.hasTrace = true;
     const v = text.match(/SMAPI (\S+) with Stardew Valley (.+?) on (.+)/);
     if (v) {
@@ -278,11 +295,14 @@ export function parseLog(raw: string, name = "SMAPI 로그"): Session {
       });
       return;
     }
-    const corrected = text.startsWith("Fixed broken map replacement:");
+    const corrected = text.startsWith("Fixed broken map replacement:") ||
+      /^WARNING: Mismatched UI Mode Push\/Pop counts\. Correcting\.?$/i.test(text);
     if (
       (level === "WARN" || level === "ERROR" || corrected) &&
-      !/^Skipped mods$|^-+$/.test(text)
+      !!text && !separator && text !== "Skipped mods"
     ) {
+      noticeIndent = indent;
+      noticeLevel = level;
       lastIssue = {
         id: "notice:" + n,
         source,
@@ -345,5 +365,22 @@ export function parseLog(raw: string, name = "SMAPI 로그"): Session {
     s.declaredMods !== s.parsedMods ||
     s.declaredPacks !== s.parsedPacks;
   diagnoseRuntime(s);
+  const warnings = new Map<string, Issue>();
+  s.issues = s.issues.filter((issue) => {
+    if (issue.runtime || !["주의", "자동 보정"].includes(issue.severity)) return true;
+    const content = issue.detail.split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line && !/^[-=─━_]{3,}$/.test(line))
+      .join(" ").replace(/\s+/g, " ");
+    const key = JSON.stringify([issue.source, issue.severity, content]);
+    const previous = warnings.get(key);
+    if (!previous) {
+      warnings.set(key, issue);
+      return true;
+    }
+    previous.lines = [...new Set([...previous.lines, ...issue.lines])].sort((a, b) => a - b);
+    previous.affected = [...new Set([...previous.affected, ...issue.affected])];
+    return false;
+  });
   return s;
 }

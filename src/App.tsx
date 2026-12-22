@@ -1,9 +1,11 @@
 import { Sidebar } from "./components/Sidebar";
+import { Connections } from "./components/Connections";
 import { Library } from "./components/Library";
 import { Icon, GardenMark } from "./components/Icon";
 import { displayName } from "./core/library";
 import { explainIssue, priorities } from "./core/issueAdvice";
 import { RuntimeIssue } from "./components/RuntimeIssue";
+import { IssueGroup } from "./components/IssueGroup";
 import { Usage } from "./components/Usage";
 import { label, prerequisiteCopy, issueTitle, imageHint } from "./core/copy";
 import { useEffect, useRef, useState } from "react";
@@ -427,8 +429,31 @@ export default function App() {
         ),
       );
       if (ticket !== generation.current) return;
+      if (!indexed.mods.length) {
+        setMessage("모드를 찾지 못했어요. manifest.json이 들어 있는 Mods 폴더를 선택해 주세요.");
+        return;
+      }
       indexed.mode = files ? "fallback" : "picker";
       setFolder(indexed);
+      if (!session || session.folderOnly) {
+        const next = restoreList({
+          checkedAt: new Date().toISOString(),
+          mods: indexed.mods.map((m, index) => ({
+            key: normalize(m.id) + "@folder:" + index,
+            id: m.id, name: m.name, version: m.version,
+            type: "미확인", framework: m.framework, status: "발견",
+          })),
+        });
+        next.snapshot = false;
+        next.folderOnly = true;
+        next.partial = false;
+        next.name = "연결한 Mods 폴더";
+        setSession(next);
+        setUnexported(true);
+        pendingListSave.current = saveLastViewed(snapshot(next)).catch(() => {
+          setMessage("모드 목록을 보관하지 못했어요. 저장파일로 내보내 주세요.");
+        });
+      }
       setMessage(`모드 폴더 ${indexed.mods.length}개를 연결했어요.`);
     } catch (e) {
       if (
@@ -638,7 +663,7 @@ export default function App() {
       ? local.framework
       : (selectedMod?.framework ?? "미확인");
   return (
-    <div className={"app " + (selected ? "has-detail" : "")}>
+    <div className={"app " + (selected ? "has-detail " : "") + (!session ? "is-welcome" : "")}>
       <Sidebar
         session={session}
         folder={folder}
@@ -697,7 +722,7 @@ export default function App() {
                 )}
             </h1>
           </div>
-          <div className="header-actions">
+          {session && <div className="header-actions">
             <button
               disabled={!workspaceReady || fileBusy || busy}
               onClick={() => saveInput.current?.click()}
@@ -727,7 +752,7 @@ export default function App() {
                   ? "파일로 내보내지 않은 변경이 있어요"
                   : "기록은 이 브라우저에 보관돼요"}
             </small>
-          </div>
+          </div>}
         </header>
         <input
           ref={logInput}
@@ -828,49 +853,22 @@ export default function App() {
           </p>
         )}
         {resolution && <p className="notice">새 로그 확인: {resolution}</p>}
-        {!session ? (
-          <main
-            className="empty"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              const f = e.dataTransfer.files[0];
-              if (f) void loadLog(f);
-            }}
-          >
-            <div className="welcome-mark">
-              <GardenMark />
-            </div>
-            <p className="eyebrow">WELCOME TO MOD GARDEN</p>
-            <h2>
-              내 농장을 꾸민 모드들,
-              <br />
-              한곳에서 찾아보세요.
-            </h2>
-            <button
-              className="primary welcome-upload"
-              disabled={busy || fileBusy}
-              onClick={() => logInput.current?.click()}
-            >
-              <Icon name="upload" size={22} />
-              {busy ? "로그를 확인하고 있어요" : "SMAPI 로그 불러오기"}
-            </button>
-            <p>로그 파일을 여기에 끌어다 놓아도 돼요.</p>
-            <p>
-              모드 목록과 오류를 확인할 수 있어요. 이미지는 Mods 폴더를 연결하면
-              볼 수 있어요.
-            </p>
-            <small>
-              파일은 외부로 전송되지 않아요. 메모는 이 브라우저에 저장돼요.
-            </small>
-          </main>
-        ) : (
+        <Connections
+          home={!session}
+          disabled={!workspaceReady || busy || fileBusy || connecting}
+          onLog={() => logInput.current?.click()}
+          onMods={() => void connect()}
+          onImport={() => saveInput.current?.click()}
+          onDrop={(file) => void loadLog(file)}
+        />
+        {session?.folderOnly && <p className="notice">폴더에서 찾은 모드예요. 실행 상태와 오류는 SMAPI 로그를 불러오면 확인할 수 있어요.</p>}
+        {session && (
           <>
             <details className="session">
               <summary>
                 <Icon name="folder" size={15} />
                 <strong>{session.name}</strong>
-                <span>{session.snapshot ? "목록 정보" : "로그 정보"}</span>
+                <span>{session.folderOnly ? "폴더 정보" : session.snapshot ? "목록 정보" : "로그 정보"}</span>
                 <Icon name="chevron" size={14} />
               </summary>
               <div className="session-content">
@@ -1235,17 +1233,14 @@ export default function App() {
                         ),
                       )
                       .map((severity) => (
-                        <section key={severity}>
-                          <h2 className="issue-group-title">
-                            {severity}{" "}
-                            <span>
-                              {
-                                session.issues.filter(
-                                  (i) => explainIssue(i).priority === severity,
-                                ).length
-                              }
-                            </span>
-                          </h2>
+                        <IssueGroup
+                          key={session.id + severity}
+                          priority={severity}
+                          count={session.issues.filter((i) =>
+                            explainIssue(i).priority === severity &&
+                            matches(i.title + " " + i.detail, query),
+                          ).length}
+                        >
                           {session.issues
                             .filter(
                               (i) =>
@@ -1296,8 +1291,14 @@ export default function App() {
                                     </p>
                                   )}
                                   <p>{advice.summary}</p>
-                                  <h4>이렇게 해보세요</h4>
-                                  <p>{advice.action}</p>
+                                  {advice.rule === "save-format" ? (
+                                    <p><strong>{advice.action}</strong></p>
+                                  ) : (
+                                    <>
+                                      <h4>이렇게 해보세요</h4>
+                                      <p>{advice.action}</p>
+                                    </>
+                                  )}
                                   {i.missingId && (
                                     <>
                                       <code>{i.missingId}</code>
@@ -1397,11 +1398,13 @@ export default function App() {
                                 </article>
                               );
                             })}
-                        </section>
+                        </IssueGroup>
                       ))}
                     {!session.issues.length && (
                       <p>
-                        {session.snapshot
+                        {session.folderOnly
+                          ? "실행 오류는 SMAPI 로그를 불러오면 확인할 수 있어요."
+                          : session.snapshot
                           ? "저장한 목록에는 오류 기록이 없어요. 새 SMAPI 로그를 불러와 확인해 주세요."
                           : "이 로그에는 오류나 경고가 없어요."}
                       </p>

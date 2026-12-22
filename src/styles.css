@@ -1829,3 +1829,8 @@ footer {
   .connection-buttons { flex-direction: column; }
   .connection-buttons button, .connection-home .welcome-upload { width: 100%; }
 }
+
+.save-file-help { margin-top: 16px; text-align: left; }
+.save-file-help summary, .save-file-help p { font-size: 14px; }
+.save-file-help summary { color: var(--green); }
+.save-file-help p { line-height: 1.6; }

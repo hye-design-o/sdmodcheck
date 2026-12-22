@@ -28,6 +28,9 @@ export function Connections({ home, disabled, onLog, onMods, onImport, onDrop }:
   onDrop: (file: File) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [fileMode, setFileMode] = useState(false);
+  const [showFileHelp, setShowFileHelp] = useState(false);
   const handle = useRef<SaveDirectory>();
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -35,12 +38,16 @@ export function Connections({ home, disabled, onLog, onMods, onImport, onDrop }:
   const [selected, setSelected] = useState("");
   const [message, setMessage] = useState("");
   const farm = farms.find((f) => f.key === selected) ?? farms[0];
-  async function connect(files?: File[], refresh = false) {
+  async function connect(files?: File[], refresh = false, individual = false) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
     setMessage("");
     try {
+      if (refresh && fileMode && !files) {
+        fileInput.current?.click();
+        return;
+      }
       let directory = refresh ? handle.current : undefined;
       if (!files && !directory) {
         if (!("showDirectoryPicker" in window)) {
@@ -58,15 +65,26 @@ export function Connections({ home, disabled, onLog, onMods, onImport, onDrop }:
         try { next.push(await readFarmSave(file, key)); }
         catch { failed++; }
       }
-      if (!next.length) throw new Error("농장 세이브를 읽지 못했어요. 게임 저장이 끝난 뒤 Saves 폴더를 선택해 주세요.");
+      if (!next.length) throw new Error(individual
+        ? "농장 세이브를 읽지 못했어요. SaveGameInfo 대신 캐릭터이름_숫자 형태의 확장자 없는 파일을 선택해 주세요."
+        : "농장 세이브를 읽지 못했어요. 게임 저장이 끝난 뒤 Saves 폴더를 선택해 주세요.");
       next.sort((a, b) => b.modifiedAt - a.modifiedAt);
       setFarms(next);
       setSelected((previous) => next.some((f) => f.key === previous) ? previous : next[0].key);
       handle.current = directory;
+      setFileMode(individual);
+      setShowFileHelp(false);
       setMessage(failed ? `${next.length}개 농장을 연결했어요. ${failed}개 파일은 읽지 못했어요.` : "마지막 저장 정보를 불러왔어요.");
     } catch (error) {
-      if ((error as Error).name !== "AbortError")
+      const name = (error as Error).name;
+      if (["AbortError", "SecurityError", "NotAllowedError", "NotReadableError"].includes(name)) {
+        setShowFileHelp(true);
+        setMessage(name === "AbortError"
+          ? "폴더 연결이 완료되지 않았어요. 연결이 막히면 세이브 파일을 직접 선택해 주세요."
+          : "브라우저에서 폴더 접근을 허용하지 않았어요. 세이브 파일을 직접 선택해 주세요.");
+      } else {
         setMessage(error instanceof Error ? error.message : "세이브 폴더를 열지 못했어요. 다시 연결해 주세요.");
+      }
     } finally {
       lock.current = false;
       setBusy(false);
@@ -97,6 +115,17 @@ export function Connections({ home, disabled, onLog, onMods, onImport, onDrop }:
         e.target.value = "";
         if (files.length) void connect(files);
       }} />
+      <input ref={fileInput} aria-label="농장 세이브 파일" type="file" hidden multiple onChange={(e) => {
+        const files = Array.from(e.target.files ?? []);
+        e.target.value = "";
+        if (files.length) void connect(files, false, true);
+      }} />
+      <details className="save-file-help" open={showFileHelp} onToggle={(e) => setShowFileHelp(e.currentTarget.open)}>
+        <summary>세이브 폴더가 연결되지 않나요?</summary>
+        <p>폴더 접근이 막히면 세이브 파일만 직접 선택할 수 있어요.</p>
+        <p>Saves 안의 캐릭터별 폴더에서 <strong>캐릭터이름_숫자</strong> 형태의 확장자 없는 파일을 골라 주세요. SaveGameInfo와 _old 파일은 제외해 주세요.</p>
+        <button disabled={disabled || busy} onClick={() => fileInput.current?.click()}>세이브 파일 직접 선택</button>
+      </details>
       <div aria-live="polite">{message && <p>{message}</p>}</div>
       {farm && <div className="farm-summary">
         {farms.length > 1 && <label>농장 선택 <select value={farm.key} onChange={(e) => setSelected(e.target.value)}>
@@ -104,10 +133,11 @@ export function Connections({ home, disabled, onLog, onMods, onImport, onDrop }:
         </select></label>}
         <h3>{farm.name}</h3>
         <p>{farm.year}년 {farm.season} {farm.day}일 · {farm.money.toLocaleString()}G · 마지막 저장 기준</p>
+        {fileMode && <p>파일로 불러온 정보예요. 갱신할 때 최신 세이브 파일을 다시 선택해 주세요.</p>}
         <p>효율 계산은 준비 중이에요. 지금은 저장된 날짜와 소지금을 확인할 수 있어요.</p>
         <div className="toolbar">
           <button disabled={busy || disabled} onClick={() => void connect(undefined, true)}>농장 정보 갱신</button>
-          <button disabled={busy} onClick={() => { handle.current = undefined; setFarms([]); setSelected(""); setMessage(""); }}>세이브 연결 해제</button>
+          <button disabled={busy} onClick={() => { handle.current = undefined; setFileMode(false); setFarms([]); setSelected(""); setMessage(""); }}>세이브 연결 해제</button>
         </div>
       </div>}
     </Container>

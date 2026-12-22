@@ -873,3 +873,36 @@ test("첫 화면 연결 버튼·세이브 갱신·잘못된 세이브 보존·�
   await page.getByRole("button", { name: "세이브 연결 해제" }).click();
   await expect(page.locator(".farm-summary")).toHaveCount(0);
 });
+
+test("보호 폴더 접근 실패 시 개별 세이브 파일 선택과 갱신", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => {
+      throw new DOMException("The directory contains system files", "AbortError");
+    }});
+  });
+  await page.getByRole("button", { name: "Saves 폴더 연결", exact: true }).click();
+  const choose = page.getByRole("button", { name: "세이브 파일 직접 선택" });
+  await expect(choose).toBeVisible();
+  const save = (day: number, name = "Demo_123") => ({
+    name, mimeType: "application/octet-stream",
+    buffer: Buffer.from(`<SaveGame><player><farmName>테스트 농장</farmName><money>100</money></player><year>1</year><currentSeason>spring</currentSeason><dayOfMonth>${day}</dayOfMonth></SaveGame>`),
+  });
+  const firstPicker = page.waitForEvent("filechooser");
+  await choose.click();
+  await (await firstPicker).setFiles(save(5));
+  await expect(page.locator(".farm-summary")).toContainText("1년 봄 5일");
+  await expect(page.locator(".farm-summary")).toContainText("최신 세이브 파일을 다시 선택");
+  const refreshPicker = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "농장 정보 갱신" }).click();
+  await (await refreshPicker).setFiles(save(6));
+  await expect(page.locator(".farm-summary")).toContainText("1년 봄 6일");
+  const wrongPicker = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "농장 정보 갱신" }).click();
+  await (await wrongPicker).setFiles(save(7, "SaveGameInfo"));
+  await expect(page.getByText("농장 세이브를 읽지 못했어요.", { exact: false })).toBeVisible();
+  await expect(page.locator(".farm-summary")).toContainText("1년 봄 6일");
+  await page.getByRole("button", { name: "Saves 폴더 다시 연결" }).click();
+  await expect(choose).toBeVisible();
+  await expect(page.locator(".farm-summary")).toContainText("1년 봄 6일");
+});

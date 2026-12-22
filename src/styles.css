@@ -1834,3 +1834,6 @@ footer {
 .save-file-help summary, .save-file-help p { font-size: 14px; }
 .save-file-help summary { color: var(--green); }
 .save-file-help p { line-height: 1.6; }
+
+.app-version { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; font-size: 14px; }
+.app-version strong { color: var(--green); }

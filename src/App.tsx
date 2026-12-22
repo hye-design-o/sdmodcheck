@@ -1807,6 +1807,14 @@ export default function App() {
           </>
         )}
         <footer>
+          <div className="app-version" aria-label="앱 버전">
+            <strong>Mod Garden v{__APP_VERSION__}</strong>
+            <span>빌드 <time dateTime={__BUILD_TIME__}>{new Intl.DateTimeFormat("ko-KR", {
+              year: "numeric", month: "2-digit", day: "2-digit",
+              hour: "2-digit", minute: "2-digit", hour12: false,
+              timeZone: "Asia/Seoul",
+            }).format(new Date(__BUILD_TIME__))}</time> (한국시간)</span>
+          </div>
           기록은 이 브라우저에 보관돼요. 다른 PC에서는 저장파일을 불러와 주세요.{" "}
           {offlineReady
             ? " · 오프라인 사용 가능"

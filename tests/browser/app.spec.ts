@@ -515,6 +515,11 @@ test("첫 화면 중앙 버튼·기본 목록·JA·오류 해석과 중요도", 
     .getByRole("button", { name: "SMAPI 로그 불러오기" });
   await expect(uploadButton).toBeVisible();
   await expect(page.locator("header .log-button")).toHaveCount(0);
+  const appVersion = JSON.parse(readFileSync("package.json", "utf8")).version;
+  await expect(page.getByLabel("앱 버전")).toContainText(`Mod Garden v${appVersion}`);
+  const buildTime = await page.locator("footer time").getAttribute("datetime");
+  expect(Number.isFinite(Date.parse(buildTime!))).toBe(true);
+  await expect(page.locator("footer time")).not.toHaveText("");
   await expect(page.locator("body")).toHaveCSS("font-size", "16px");
   await expect(page.locator("main.empty small")).toHaveCSS("font-size", "14px");
   await page.screenshot({ path: "test-results/welcome.png" });

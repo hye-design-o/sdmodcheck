@@ -134,9 +134,11 @@ export function CaskPlanner({
         </button>
       </div>
       <p className="calculator-result-count">
-        {hasModData
-          ? "불러온 모드 가격·숙성 규칙 반영"
-          : "기본 게임 정보 기준 · 모드 품목은 상단의 ‘모드 포함 정보 업데이트’로 불러와 주세요."}
+        {data.source === "folder"
+          ? "연결한 모드 폴더 설정 미리보기 · 실제 게임 적용값은 게임 정보 연결로 확인해 주세요."
+          : hasModData
+            ? "불러온 모드 가격·숙성 규칙 반영"
+            : "기본 게임 정보 기준 · 모드 품목은 상단의 ‘모드 포함 정보 업데이트’로 불러와 주세요."}
       </p>
       {Number(target) <= Number(start) ? (
         <p role="status">목표 품질을 시작 품질보다 높게 선택해 주세요.</p>

@@ -895,7 +895,7 @@ export default function App() {
           onDrop={(file) => void loadLog(file)}
         />
         {session?.folderOnly && !showHome && tab !== "효율 계산기" && <p className="notice">폴더에서 찾은 모드예요. 실행 상태와 오류는 SMAPI 로그를 불러오면 확인할 수 있어요.</p>}
-        <div hidden={tab !== "효율 계산기"}><Calculator farm={farm} onFarm={setFarm} readModExports={async () => folder && farmExportDirectory.current ? readFarmExports(farmExportDirectory.current) : []} mods={session?.mods.map(m => m.id).filter((id): id is string => !!id) ?? []} /></div>
+        <div hidden={tab !== "효율 계산기"}><Calculator folderData={folder?.calculator} farm={farm} onFarm={setFarm} readModExports={async () => folder && farmExportDirectory.current ? readFarmExports(farmExportDirectory.current) : []} mods={session?.mods.map(m => m.id).filter((id): id is string => !!id) ?? []} /></div>
         {session && !showHome && tab !== "효율 계산기" && (
           <>
             <details className="session">

@@ -1,3 +1,4 @@
+import { readFolderCalculator } from "./folderCalculator";
 import { extractUsage } from "./usage";
 import JSON5 from "json5";
 import {
@@ -190,6 +191,8 @@ export async function indexFiles(
     if ((i + 1) % 10 === 0)
       await new Promise((resolve) => setTimeout(resolve, 0));
   }
+  aborted(signal);
+  result.calculator = await readFolderCalculator(entries, result.mods, signal);
   aborted(signal);
   return result;
 }

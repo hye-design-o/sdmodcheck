@@ -39,6 +39,7 @@ export interface Aging {
   reason?: string;
 }
 export interface Dataset {
+  source?: "folder" | "game-export";
   planted?: PlantedCrop[];
   items: Item[];
   plants: Plant[];

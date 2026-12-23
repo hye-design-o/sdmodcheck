@@ -594,3 +594,108 @@ it("숙성통 수와 보유량을 넘지 않게 추가 수익 순으로 한 번 
   expect(allocateCasks(rows, { "268:keg": 2 }, -1).filled).toBe(0);
   expect(allocateCasks(rows, { "268:keg": 2 }, NaN).filled).toBe(0);
 });
+
+import { readGameDataFiles, gameDataDataset } from "../src/core/gameDataImport";
+import { readFolderCalculator } from "../src/core/folderCalculator";
+const exportedObjects = {
+  "Example.Wine": {
+    Name: "별빛 와인",
+    DisplayName: "별빛 와인",
+    Price: 1000,
+    Category: -26,
+  },
+};
+const exportedMachines = {
+  "(BC)163": {
+    OutputRules: [
+      {
+        Triggers: [{ RequiredItemId: "Example.Wine" }],
+        OutputItem: [
+          {
+            OutputMethod:
+              "StardewValley.Objects.Cask, Stardew Valley: OutputCask",
+            CustomData: { AgingMultiplier: 2 },
+          },
+        ],
+      },
+    ],
+  },
+};
+it("Content Patcher의 원본 JSON을 별도 연동 모드 없이 숙성 비교에 연결한다", async () => {
+  const file = (name: string, value: unknown) =>
+    new File([JSON.stringify(value)], name);
+  const data = await readGameDataFiles(
+    [
+      file("Data_Objects.json", exportedObjects),
+      file("Data_Machines.json", exportedMachines),
+    ],
+    { ...farm, inventory: { "Example.Wine": 3 } },
+  );
+  expect(data.source).toBe("game-export");
+  const row = results(data, farm, "aging", defaultFilters())[0];
+  expect(row.cells).toMatchObject({
+    before: 1000,
+    after: 2000,
+    days: 28,
+    extra: 1000,
+  });
+  expect(data.inventory?.["Example.Wine"]).toBe(3);
+  expect(data.items[0].origin).toBe("unknown");
+  await expect(
+    readGameDataFiles([file("Data_Objects.json", exportedObjects)], farm),
+  ).rejects.toThrow("함께 선택");
+  const unsellable = gameDataDataset(
+    { no: { Name: "판매 불가", Price: -1 } },
+    {},
+    {},
+    farm,
+  );
+  expect(unsellable.items[0].price).toBeNull();
+});
+it("연결한 CP 폴더의 명시적 아이템·숙성 규칙은 자동 전달하고 조건부 값은 제외한다", async () => {
+  const content = {
+    Changes: [
+      { Action: "EditData", Target: "Data/Objects", Entries: exportedObjects },
+      {
+        Action: "EditData",
+        Target: "Data/Machines",
+        Entries: exportedMachines,
+      },
+      {
+        Action: "EditData",
+        Target: "Data/Objects",
+        When: { Season: "winter" },
+        Entries: { Conditional: { Name: "겨울 품목", Price: 9999 } },
+      },
+    ],
+  };
+  const data = await readFolderCalculator(
+    [
+      {
+        path: "CP/content.json",
+        file: new File([JSON.stringify(content)], "content.json"),
+      },
+    ],
+    [
+      {
+        id: "Example.Mod",
+        name: "예시",
+        root: "CP/",
+        version: "1",
+        framework: "CP",
+        dependencies: [],
+        assets: [],
+        notes: [],
+      },
+    ],
+    new AbortController().signal,
+  );
+  expect(data.items.find((i) => i.id === "Example.Wine")?.origin).toBe("mod");
+  expect(data.items.some((i) => i.id === "Conditional")).toBe(false);
+  expect(data.source).toBe("folder");
+  expect(
+    results(data, farm, "aging", defaultFilters()).find(
+      (r) => r.item.id === "Example.Wine",
+    )?.cells.days,
+  ).toBe(28);
+});

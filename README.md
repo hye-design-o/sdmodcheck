@@ -136,7 +136,19 @@ python3 scripts/package-windows.py /path/to/node-v22.24.0-win-x64.zip
 
 농장 정보는 한 줄로 표시하며 갱신 버튼으로 최신 세이브를 다시 선택합니다. 재연결·해제는 더보기에 있습니다. 작물 / 가공 / 숙성 / 전체 비교 탭에서 검색·출처·보유 필터, 상세 조건, 열 정렬을 사용할 수 있습니다. 탭별 필터는 화면을 이동해도 유지됩니다. 숙성은 품질과 사용할 기계 수를 바꿀 수 있습니다. 전체 비교의 **숙성 우선순위**에서 모드 품목의 숙성 이득을 비교하고, **보유량별 배분**에서 이번에 채울 숙성통 수에 맞춰 가방 재고를 배분합니다. 상자 재고와 실제 빈자리는 자동 확인하지 않으며 보유 품목은 선택한 시작 품질로 가정합니다.
 
-**모드 포함 정보 업데이트**는 연결한 Mods 폴더에서 같은 농장의 최신 `.modgarden-farm.json`을 읽습니다. 해당 파일이 없거나 폴더 재접근을 지원하지 않으면 파일을 직접 선택합니다. 게임에 정보 추출을 요청하는 버튼은 아닙니다. 추출 파일에 없는 가격·제작법·숙성 조건은 계산 불가 사유를 표시합니다. 게임 아이콘은 로컬 포함하며 추출 아이콘이 있으면 우선합니다.
+Mods 폴더를 연결하면 읽을 수 있는 CP 아이템·작물·숙성 규칙과 JA 아이템 가격을 계산기에 **폴더 설정 미리보기**로 전달합니다. 조건부 수정, 코드 모드, 불완전한 데이터는 실제 게임 적용값으로 취급하지 않습니다.
+
+**모드 포함 정보 업데이트**는 같은 농장의 전용 JSON이 있으면 읽고, 없으면 **게임 정보 연결 방법**을 안내합니다. Content Patcher가 설치된 게임에서 농장을 연 뒤 SMAPI 콘솔에 아래 명령을 한 줄씩 입력합니다.
+
+```text
+patch export Data/Objects
+patch export Data/Machines
+patch export Data/Crops
+```
+
+게임 설치 폴더의 `patch export`에서 `Data_Objects.json`, `Data_Machines.json`, `Data_Crops.json`을 함께 선택합니다. 숙성 비교만 필요하면 Objects와 Machines 두 파일로도 읽을 수 있습니다. 새 연동 모드 설치는 필요 없습니다. 이 파일에는 농장 식별 정보가 없어 같은 농장의 게임에서 내보내야 합니다. 가방·날짜는 연결된 세이브 기준이고, 게임 코드로 결정되는 가격이나 복잡한 조건은 계산하지 못할 수 있습니다. 원본 모드 출처를 확인할 수 없는 품목은 ‘출처 미확인’으로 표시합니다. [Content Patcher 공식 안내](https://github.com/Pathoschild/StardewMods/blob/develop/ContentPatcher/docs/author-guide/troubleshooting.md#export).
+
+전용 `farm-농장ID.modgarden-farm.json` 선택도 계속 지원합니다. Mod Garden Bridge는 아직 미빌드 초안이며, Content Patcher 내보내기 경로와 구분합니다.
 
 세이브·추출 내용은 외부로 전송하거나 수정하지 않습니다. 현재 농장 정보는 페이지를 닫으면 유지되지 않고 Mod Garden 내보내기에도 포함되지 않습니다. 세이브를 갱신하면 이전 추출 정보는 해제됩니다. 자세한 기준·JSON 필드는 [계산 규칙](plan/Calculator-Rules.md)을 참고해 주세요.
 

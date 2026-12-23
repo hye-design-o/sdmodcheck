@@ -100,6 +100,7 @@ export interface FolderMod {
   preview?: LocalAsset;
 }
 export interface FolderIndex {
+  calculator?: import("./efficiency").Dataset;
   mods: FolderMod[];
   errors: string[];
   count: number;

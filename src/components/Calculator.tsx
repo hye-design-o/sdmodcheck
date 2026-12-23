@@ -1,3 +1,4 @@
+import { readGameDataFiles } from "../core/gameDataImport";
 import { useMemo, useRef, useState } from "react";
 import { readFarmSave, type FarmSaveSummary } from "../core/farmSave";
 import {
@@ -223,7 +224,9 @@ export function Calculator({
   onFarm,
   mods = [],
   readModExports,
+  folderData,
 }: {
+  folderData?: Dataset;
   farm?: FarmSaveSummary;
   onFarm: (farm: FarmSaveSummary | undefined) => void;
   mods?: string[];
@@ -250,15 +253,35 @@ export function Calculator({
     aging: { key: "daily", asc: false },
     all: { key: "net", asc: false },
   });
+  const [showDataHelp, setShowDataHelp] = useState(false);
   const [count, setCount] = useState<string>("");
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [limit, setLimit] = useState(100);
   const base = useMemo(baseDataset, []);
-  const data: Dataset = useMemo(
-    () => snapshot ?? { ...base, inventory: farm?.inventory },
-    [snapshot, base, farm?.inventory],
-  );
+  const data: Dataset = useMemo(() => {
+    if (!snapshot)
+      return { ...(folderData ?? base), inventory: farm?.inventory };
+    if (!folderData) return snapshot;
+    const knownMods = new Set(
+      folderData.items
+        .filter((item) => item.origin === "mod")
+        .map((item) => item.id),
+    );
+    return {
+      ...snapshot,
+      items: snapshot.items.map((item) =>
+        item.origin === "unknown" && knownMods.has(item.id)
+          ? { ...item, origin: "mod" as const }
+          : item,
+      ),
+      plants: snapshot.plants.map((plant) =>
+        plant.origin === "unknown" && knownMods.has(plant.id)
+          ? { ...plant, origin: "mod" as const }
+          : plant,
+      ),
+    };
+  }, [snapshot, folderData, base, farm?.inventory]);
   const f = filters[tab],
     sort = sorts[tab];
   const update = (key: keyof Filters, value: string | boolean) => {
@@ -391,21 +414,28 @@ export function Calculator({
       setBusy(false);
     }
   }
-  async function loadData(file?: File) {
+  async function loadData(file?: File, files: File[] = file ? [file] : []) {
     if (!file || !farm || busy) return;
     setBusy(true);
     setMessage("모드 포함 정보를 확인하고 있어요.");
     try {
       if (file.size > 64 * 1024 * 1024)
         throw new Error("추출 파일이 너무 커요.");
-      const next = parseDataset(await file.text());
-      if (!farm.farmId || next.farmId !== farm.farmId)
+      const next =
+        /^Data_/i.test(file.name) || files.length > 1
+          ? await readGameDataFiles(files, farm)
+          : parseDataset(await file.text());
+      if (
+        next.source !== "game-export" &&
+        (!farm.farmId || next.farmId !== farm.farmId)
+      )
         throw new Error(
           "연결한 농장과 다른 추출 파일이에요. 같은 농장에서 저장한 파일을 선택해 주세요.",
         );
       if (next.farmState || next.planted)
         onFarm({ ...farm, ...next.farmState, planted: next.planted });
       setSnapshot(next);
+      setShowDataHelp(false);
       setCount("");
       setMessage("모드 포함 정보를 갱신했어요.");
     } catch (error) {
@@ -440,14 +470,14 @@ export function Calculator({
         setCount("");
         setMessage("모드 포함 정보를 갱신했어요.");
       } else {
-        setMessage("같은 농장에서 저장한 추출 파일을 선택해 주세요.");
-        dataInput.current?.click();
+        setMessage(
+          "모드 폴더 설정과 실제 게임 적용 정보는 다를 수 있어요. 게임 정보 연결 방법을 확인해 주세요.",
+        );
+        setShowDataHelp(true);
       }
     } catch {
-      setMessage(
-        "연결한 모드 폴더에서 추출 파일을 읽지 못했어요. 파일을 직접 선택해 주세요.",
-      );
-      dataInput.current?.click();
+      setMessage("게임 정보 연결 방법을 확인해 주세요.");
+      setShowDataHelp(true);
     } finally {
       setBusy(false);
     }
@@ -510,13 +540,56 @@ export function Calculator({
         type="file"
         accept=".json"
         hidden
+        multiple
         aria-label="모드 포함 추출 파일"
         onChange={(e) => {
-          const file = e.target.files?.[0];
+          const files = Array.from(e.target.files ?? []);
           e.target.value = "";
-          void loadData(file);
+          void loadData(files[0], files);
         }}
       />
+      {showDataHelp && (
+        <section
+          className="panel calculator-data-help"
+          role="region"
+          aria-label="게임 정보 연결"
+        >
+          <h2>실제 게임 정보를 가져와요</h2>
+          <p>
+            연결한 모드 폴더는 목록·설정 확인에 사용해요. 아래 방법으로 게임에
+            적용된 가격과 숙성 규칙을 가져올 수 있어요. 새 연동 모드를 설치할
+            필요는 없어요.
+          </p>
+          <ol>
+            <li>
+              Content Patcher를 사용하는 게임에서 연결한 농장을 열어 주세요.
+            </li>
+            <li>
+              SMAPI 콘솔에 아래 명령을 한 줄씩 입력해 주세요.
+              <pre>
+                patch export Data/Objects{"\n"}patch export Data/Machines{"\n"}
+                patch export Data/Crops
+              </pre>
+            </li>
+            <li>
+              게임 설치 폴더의 <code>patch export</code>에서{" "}
+              <code>Data_Objects.json</code>, <code>Data_Machines.json</code>,{" "}
+              <code>Data_Crops.json</code>을 함께 선택해 주세요.
+            </li>
+          </ol>
+          <p>
+            작물 계산을 쓰지 않으면 Objects와 Machines 두 파일만 선택해도 돼요.
+            가격을 코드로 바꾸거나 조건이 복잡한 모드는 계산하지 못할 수 있어요.
+          </p>
+          <button
+            className="primary"
+            onClick={() => dataInput.current?.click()}
+          >
+            게임 정보 파일 선택
+          </button>
+          <button onClick={() => setShowDataHelp(false)}>닫기</button>
+        </section>
+      )}
       {!farm ? (
         <section className="calculator-empty panel">
           <h2>농장을 불러와 주세요.</h2>
@@ -589,10 +662,16 @@ export function Calculator({
                       onClick={() => {
                         setSnapshot(undefined);
                         setCount("");
-                        setMessage("기본 게임 정보로 전환했어요.");
+                        setMessage(
+                          folderData
+                            ? "모드 폴더 미리보기로 전환했어요."
+                            : "기본 게임 정보로 전환했어요.",
+                        );
                       }}
                     >
-                      기본 게임 정보로 전환
+                      {folderData
+                        ? "모드 폴더 미리보기로 전환"
+                        : "기본 게임 정보로 전환"}
                     </button>
                   )}
                 </div>
@@ -903,12 +982,12 @@ export function Calculator({
                   필터 초기화
                 </button>
               </div>
-              {snapshot?.warnings.map((w) => (
+              {data.warnings.map((w) => (
                 <p className="calculator-warning" key={w}>
                   {w}
                 </p>
               ))}
-              {!snapshot && mods.length > 0 && (
+              {!snapshot && !folderData && mods.length > 0 && (
                 <p className="calculator-warning">
                   기본 게임 정보로 계산 중이에요. 모드 값을 반영하려면 ‘모드
                   포함 정보 업데이트’에서 추출 파일을 불러와 주세요.

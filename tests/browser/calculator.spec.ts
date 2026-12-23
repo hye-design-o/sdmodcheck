@@ -512,3 +512,132 @@ test("모드 숙성 우선순위와 보유량별 숙성통 배분을 각각 비�
     fullPage: true,
   });
 });
+
+test("Mods 연결만으로 계산기 모드 품목 표시 및 Content Patcher 파일 갱신", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const objects = {
+      "Example.Wine": {
+        Name: "별빛 와인",
+        DisplayName: "별빛 와인",
+        Price: 1000,
+        Category: -26,
+      },
+    };
+    const machine = {
+      "(BC)163": {
+        OutputRules: [
+          {
+            Triggers: [{ RequiredItemId: "Example.Wine" }],
+            OutputItem: [
+              {
+                OutputMethod:
+                  "StardewValley.Objects.Cask, Stardew Valley: OutputCask",
+                CustomData: { AgingMultiplier: 2 },
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const docs = {
+      "manifest.json": {
+        Name: "테스트 와인",
+        UniqueID: "Example.WinePack",
+        Version: "1",
+        ContentPackFor: { UniqueID: "Pathoschild.ContentPatcher" },
+      },
+      "content.json": {
+        Changes: [
+          { Action: "EditData", Target: "Data/Objects", Entries: objects },
+          { Action: "EditData", Target: "Data/Machines", Entries: machine },
+        ],
+      },
+    };
+    Object.defineProperty(window, "showDirectoryPicker", {
+      configurable: true,
+      value: async () => ({
+        name: "Mods",
+        kind: "directory",
+        async *values() {
+          for (const [name, doc] of Object.entries(docs))
+            yield {
+              name,
+              kind: "file",
+              getFile: async () => new File([JSON.stringify(doc)], name),
+            };
+        },
+      }),
+    });
+  });
+  await page
+    .getByRole("button", { name: "Mods 폴더 연결", exact: true })
+    .click();
+  await expect(page.locator(".mod-card")).toContainText("테스트 와인");
+  await page.getByRole("button", { name: "효율 계산기", exact: true }).click();
+  await page
+    .getByLabel("농장 세이브 파일", { exact: true })
+    .setInputFiles(save());
+  const calc = page.getByRole("main", { name: "효율 계산기", exact: true });
+  await calc.getByRole("tab", { name: "숙성", exact: true }).click();
+  await calc
+    .getByRole("combobox", { name: "출처", exact: true })
+    .selectOption("mod");
+  await expect(calc.getByRole("row").nth(1)).toContainText("별빛 와인");
+  await expect(calc.getByRole("row").nth(1)).toContainText("2,800G");
+  await expect(calc).toContainText("모드 폴더의 설정 미리보기");
+  await calc
+    .getByRole("button", { name: "모드 포함 정보 업데이트", exact: true })
+    .click();
+  const help = calc.getByRole("region", { name: "게임 정보 연결" });
+  await expect(help).toContainText("patch export Data/Objects");
+  const chooser = page.waitForEvent("filechooser");
+  await help.getByRole("button", { name: "게임 정보 파일 선택" }).click();
+  const objectData = {
+    "Example.Wine": { Name: "별빛 와인", Price: 1200, Category: -26 },
+  };
+  const machines = {
+    "(BC)163": {
+      OutputRules: [
+        {
+          Triggers: [{ RequiredItemId: "Example.Wine" }],
+          OutputItem: [
+            {
+              OutputMethod:
+                "StardewValley.Objects.Cask, Stardew Valley: OutputCask",
+              CustomData: { AgingMultiplier: 2 },
+            },
+          ],
+        },
+      ],
+    },
+  };
+  await (
+    await chooser
+  ).setFiles([
+    {
+      name: "Data_Objects.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(objectData)),
+    },
+    {
+      name: "Data_Machines.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(machines)),
+    },
+  ]);
+  await expect(help).toBeHidden();
+  await expect(
+    calc.getByRole("combobox", { name: "출처", exact: true }),
+  ).toHaveValue("mod");
+  await expect(calc.getByRole("row").nth(1)).toContainText("3,360G");
+  await page.getByLabel("모드 포함 추출 파일", { exact: true }).setInputFiles({
+    name: "Data_Objects.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(objectData)),
+  });
+  await expect(calc).toContainText("함께 선택해 주세요");
+  await expect(calc.getByRole("row").nth(1)).toContainText("3,360G");
+});

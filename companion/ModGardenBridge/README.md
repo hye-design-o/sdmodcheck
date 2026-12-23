@@ -36,7 +36,9 @@ Mod Garden과 별도로 Mods 폴더에 설치하는 농장 정보 수집 모드�
 
 `basePrice`는 구매가나 직업 보너스가 적용된 판매가가 아닙니다. `minutesUntilReady`로 숙성 완료 시간을 계산하면 안 됩니다. `fullyGrown`만으로 오늘 수확 가능 여부를 판단하면 안 됩니다. 출력의 `coverage.recommendationsReady`는 현재 항상 `false`입니다. 웹 계산기는 정보가 충분한 정적 규칙만 계산하며 나머지는 사유를 표시합니다.
 
-기존 Mod Garden 저장파일(`format: mod-garden`)과 농장 정보 파일(`format: mod-garden-farm`)은 별개입니다. **현재 웹 앱에는 농장 정보 불러오기·수익 추천 기능이 아직 없습니다.** 기존 저장파일 불러오기 버튼에 이 파일을 넣으면 형식 검증에서 거부하는 것이 정상입니다. 웹 연결은 게임에서 내보낸 실제 샘플 검증 후 구현합니다.
+기존 Mod Garden 저장파일(`format: mod-garden`)과 농장 정보 파일(`format: mod-garden-farm`)은 별개입니다. 웹 계산기의 ‘모드 포함 정보 업데이트’에서 농장 정보 파일을 읽을 수 있습니다. 다만 이 연동 모드는 아직 미빌드 초안입니다.
+
+현재는 별도 연동 모드 설치 없이 Content Patcher의 `patch export Data/Objects`, `patch export Data/Machines`, `patch export Data/Crops`로 내보낸 JSON을 웹 계산기에 함께 선택하는 경로도 제공합니다. 실제 농장을 연 상태에서 내보내며 가방·농장 날짜는 연결한 세이브를 사용합니다. [Content Patcher 공식 export 안내](https://github.com/Pathoschild/StardewMods/blob/develop/ContentPatcher/docs/author-guide/troubleshooting.md#export)를 참고하세요.
 
 ## 데스크탑에서 빌드
 
